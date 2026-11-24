@@ -1,0 +1,18 @@
+{
+  "ray_dem_validation": {
+    "n_viewpoints": 200,
+    "flat_ground_mean_error_m": 20.81,
+    "flat_ground_p95_error_m": 66.16,
+    "ray_dem_mean_error_m": 0.79,
+    "ray_dem_p95_error_m": 1.66,
+    "error_reduction_pct": 96.2
+  },
+  "minimum_snap_patrol": {
+    "ms_peak_accel_ms2": 3.16,
+    "linear_peak_accel_ms2": 6.3,
+    "peak_accel_reduction_pct": 49.8,
+    "ms_rms_jerk_ms3": 0.42,
+    "linear_rms_jerk_ms3": 1.98,
+    "rms_jerk_reduction_pct": 78.8
+  }
+}

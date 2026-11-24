@@ -1,0 +1,20 @@
+{
+  "uav_mass_kg": 4.5,
+  "gust_speed_ms": 10.0,
+  "tilt_clamp_deg": 15.0,
+  "standard_pid": {
+    "peak_lateral_drift_m": 0.925,
+    "steady_gust_error_m": 0.723,
+    "peak_altitude_error_m": 0.082,
+    "peak_tilt_deg": 12.36,
+    "max_motor_utilization_pct": 48.6
+  },
+  "proposed_pid_eso": {
+    "peak_lateral_drift_m": 0.247,
+    "steady_gust_error_m": 0.096,
+    "peak_altitude_error_m": 0.024,
+    "peak_tilt_deg": 14.86,
+    "max_motor_utilization_pct": 49.5
+  },
+  "peak_drift_reduction_pct": 73.3
+}
