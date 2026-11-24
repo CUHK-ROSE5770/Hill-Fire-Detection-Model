@@ -10,7 +10,8 @@ This repository is the planned modeling component of the Hill Fire Detection pro
 
 ## Repository status
 
-This repository is at the initial documentation stage. Model code, dependency declarations, data, and checkpoints are planned. Setup instructions and a reproducible evaluation example can be added when the first runnable implementation lands.
+- **Section 3 System Design & Swarm Simulation (`section3_system_design/`)**: Implemented and verified. Includes the decentralized 4-UAV hill-fire detection and perimeter-tracking simulator (`swarm_sim.py`), self-created Figure 2 architecture generator (`generate_architecture_fig.py`), generated high-resolution figures/animations (`outputs/`), and the Section 3 report manuscript (`Section3_System_Design_and_Methodology.md`). See [`section3_system_design/README.md`](section3_system_design/README.md) for setup and execution instructions.
+- **Detection Model Training & Evaluation**: Planned for Section 4 (`D-Fire` / YOLOv8 workflows and checkpoints).
 
 ## Contributing
 

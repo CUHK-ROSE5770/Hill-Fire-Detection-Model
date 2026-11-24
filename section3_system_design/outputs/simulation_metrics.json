@@ -1,0 +1,23 @@
+{
+  "map_size_m": 500.0,
+  "total_time_s": 210.0,
+  "fov_radius_m": 58.0,
+  "standoff_dist_m": 26.0,
+  "swarm_detect_time_s": 13.0,
+  "baseline_detect_time_s": 148.0,
+  "detection_time_reduction_pct": 91.2,
+  "swarm_4uav_steady_coverage_pct": 99.7,
+  "swarm_overall_tracking_coverage_pct": 96.0,
+  "swarm_relay_3uav_coverage_pct": 99.9,
+  "swarm_post_rejoin_coverage_pct": 80.6,
+  "baseline_same_window_coverage_pct": 11.4,
+  "baseline_post_detect_coverage_pct": 31.5,
+  "rth_start_time_s": 87.0,
+  "rejoin_time_s": 172.0,
+  "min_inter_uav_distance_m": 34.4,
+  "min_fire_clearance_m": 20.55,
+  "inter_uav_threshold_m": 25.0,
+  "fire_clearance_threshold_m": 15.0,
+  "collisions": 0,
+  "fire_core_breaches": 0
+}
