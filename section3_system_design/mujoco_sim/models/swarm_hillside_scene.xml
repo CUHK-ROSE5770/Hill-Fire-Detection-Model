@@ -1,0 +1,532 @@
+<mujoco model="hk_hillfire_swarm_3d">
+  <option timestep="0.005" gravity="0 0 -9.81" integrator="RK4"/>
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <quality shadowsize="4096"/>
+    <headlight ambient="0.36 0.40 0.44" diffuse="0.58 0.58 0.56" specular="0.18 0.18 0.18"/>
+    <rgba haze="0.55 0.68 0.82 1"/>
+  </visual>
+
+  <asset>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.46 0.66 0.86" rgb2="0.16 0.26 0.42" width="512" height="512"/>
+    <texture name="hill_tex" type="2d" builtin="checker" rgb1="0.22 0.42 0.24" rgb2="0.26 0.48 0.27" width="512" height="512" mark="edge" markrgb="0.18 0.34 0.19"/>
+    <material name="hill_mat" texture="hill_tex" texrepeat="24 24" reflectance="0.04" specular="0.10" shininess="0.12"/>
+    <hfield name="hk_ridge" file="../assets/hk_hillside_hfield.png" size="25.0 25.0 7.2 0.5"/>
+    
+    <material name="carbon" rgba="0.12 0.13 0.15 1" specular="0.35" shininess="0.5"/>
+    <material name="metal_dark" rgba="0.22 0.24 0.28 1" specular="0.5" shininess="0.6"/>
+    <material name="silver_metal" rgba="0.75 0.78 0.82 1" specular="0.7" shininess="0.8"/>
+    <material name="prop_blade" rgba="0.16 0.17 0.19 1" specular="0.2" shininess="0.3"/>
+
+  </asset>
+
+  <worldbody>
+    <light name="sun_hk" directional="true" pos="22 -24 38" dir="-0.45 0.48 -0.75" diffuse="0.95 0.92 0.86" specular="0.25 0.25 0.25" castshadow="true"/>
+    <light name="sky_fill" directional="true" pos="-20 20 25" dir="0.5 -0.5 -0.6" diffuse="0.25 0.30 0.38" castshadow="false"/>
+
+    <!-- 3D Hong Kong Country Park Hillside Terrain -->
+    <geom name="terrain" type="hfield" hfield="hk_ridge" pos="0 0 0" material="hill_mat" contype="1" conaffinity="1"/>
+
+    <!-- Valley Base / Automated Battery-Swap Helipad -->
+    <geom name="swap_pad_base" type="cylinder" pos="-19.0 -19.0 0.180" size="2.4 0.18"
+          rgba="0.16 0.20 0.26 1" contype="1" conaffinity="1"/>
+    <geom name="swap_pad_ring" type="cylinder" pos="-19.0 -19.0 0.370" size="1.85 0.02"
+          rgba="0.95 0.78 0.10 1" contype="0" conaffinity="0"/>
+    <geom name="swap_pad_inner" type="cylinder" pos="-19.0 -19.0 0.380" size="1.45 0.02"
+          rgba="0.16 0.20 0.26 1" contype="0" conaffinity="0"/>
+
+    
+    <body name="uav_0" pos="-13.500 -13.500 5.185">
+      <freejoint name="uav0_free"/>
+      <inertial pos="0 0 0" mass="4.5" diaginertia="0.042 0.042 0.075"/>
+      <site name="uav0_center" pos="0 0 0" size="0.02"/>
+
+      <!-- Collision hull for clean ground contact -->
+      <geom name="uav0_col" type="box" pos="0 0 -0.0875" size="0.2450 0.2450 0.1663"
+            rgba="0 0 0 0" contype="1" conaffinity="1"/>
+
+      <!-- Main Carbon-Fiber Octagonal Chassis & Avionics Stack -->
+      <geom name="uav0_plate_bot" type="cylinder" pos="0 0 0.0000" size="0.2188 0.0210"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav0_plate_top" type="cylinder" pos="0 0 0.0840" size="0.2013 0.0175"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav0_avionics" type="box" pos="0 0 0.0420" size="0.1488 0.1260 0.0350"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- Team Accent Canopy Ring (Color-Coded per UAV) -->
+      <geom name="uav0_accent" type="cylinder" pos="0 0 0.1050" size="0.1663 0.0175"
+            rgba="0.12 0.47 0.71 1" contype="0" conaffinity="0"/>
+
+      <!-- Top RTK-GNSS Mushroom Antenna + ADS-B Rod -->
+      <geom type="cylinder" pos="-0.0700 0 0.1837" size="0.0140 0.0735"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.0700 0 0.2660" size="0.0630 0.0210"
+            rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0963 0.0613 0.1663" size="0.0070 0.0560"
+            material="silver_metal" contype="0" conaffinity="0"/>
+
+      <!-- Underside Fireproof 6S LiPo Battery Pack (Orange-Red) -->
+      <geom name="uav0_batt" type="box" pos="-0.0438 0 -0.0665"
+            size="0.1365 0.0840 0.0490" rgba="0.88 0.30 0.08 1" contype="0" conaffinity="0"/>
+
+      <!-- Front Dual EO + LWIR Thermal Gimbal Pod -->
+      <geom type="box" pos="0.1488 0 -0.0788" size="0.0665 0.0805 0.0560"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- EO Zoom Lens (Sapphire Blue) -->
+      <geom type="cylinder" pos="0.2188 0.0350 -0.0805" euler="0 90 0"
+            size="0.0315 0.0140" rgba="0.12 0.42 0.82 1" contype="0" conaffinity="0"/>
+      <!-- LWIR Thermal Lens (Metallic Gold Germanium) -->
+      <geom type="cylinder" pos="0.2188 -0.0350 -0.0805" euler="0 90 0"
+            size="0.0262 0.0140" rgba="0.85 0.65 0.18 1" contype="0" conaffinity="0"/>
+
+      <!-- Dual Carbon Landing Skids -->
+      <geom type="capsule" fromto="-0.1050 0.1400 -0.0175 -0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 0.1400 -0.0175 0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 0.2013 -0.2415 0.2450 0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+
+      <geom type="capsule" fromto="-0.1050 -0.1400 -0.0175 -0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 -0.1400 -0.0175 0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 -0.2013 -0.2415 0.2450 -0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+      
+        <!-- Arm fl -->
+        <geom name="uav0_arm_fl" type="capsule" fromto="0 0 0.0175 0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav0_motor_fl" type="cylinder" pos="0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav0_bell_fl" type="cylinder" pos="0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav0_led_fl" type="sphere" pos="0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.10 0.90 0.25 1" contype="0" conaffinity="0"/>
+        <body name="uav0_rotor_fl" pos="0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav0_prop_jnt_fl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm fr -->
+        <geom name="uav0_arm_fr" type="capsule" fromto="0 0 0.0175 0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav0_motor_fr" type="cylinder" pos="0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav0_bell_fr" type="cylinder" pos="0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav0_led_fr" type="sphere" pos="0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.95 0.15 0.15 1" contype="0" conaffinity="0"/>
+        <body name="uav0_rotor_fr" pos="0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav0_prop_jnt_fr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rl -->
+        <geom name="uav0_arm_rl" type="capsule" fromto="0 0 0.0175 -0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav0_motor_rl" type="cylinder" pos="-0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav0_bell_rl" type="cylinder" pos="-0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav0_led_rl" type="sphere" pos="-0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav0_rotor_rl" pos="-0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav0_prop_jnt_rl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rr -->
+        <geom name="uav0_arm_rr" type="capsule" fromto="0 0 0.0175 -0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav0_motor_rr" type="cylinder" pos="-0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav0_bell_rr" type="cylinder" pos="-0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav0_led_rr" type="sphere" pos="-0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav0_rotor_rr" pos="-0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav0_prop_jnt_rr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+    </body>
+    <body name="uav_1" pos="9.000 -12.500 8.454">
+      <freejoint name="uav1_free"/>
+      <inertial pos="0 0 0" mass="4.5" diaginertia="0.042 0.042 0.075"/>
+      <site name="uav1_center" pos="0 0 0" size="0.02"/>
+
+      <!-- Collision hull for clean ground contact -->
+      <geom name="uav1_col" type="box" pos="0 0 -0.0875" size="0.2450 0.2450 0.1663"
+            rgba="0 0 0 0" contype="1" conaffinity="1"/>
+
+      <!-- Main Carbon-Fiber Octagonal Chassis & Avionics Stack -->
+      <geom name="uav1_plate_bot" type="cylinder" pos="0 0 0.0000" size="0.2188 0.0210"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav1_plate_top" type="cylinder" pos="0 0 0.0840" size="0.2013 0.0175"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav1_avionics" type="box" pos="0 0 0.0420" size="0.1488 0.1260 0.0350"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- Team Accent Canopy Ring (Color-Coded per UAV) -->
+      <geom name="uav1_accent" type="cylinder" pos="0 0 0.1050" size="0.1663 0.0175"
+            rgba="0.95 0.50 0.08 1" contype="0" conaffinity="0"/>
+
+      <!-- Top RTK-GNSS Mushroom Antenna + ADS-B Rod -->
+      <geom type="cylinder" pos="-0.0700 0 0.1837" size="0.0140 0.0735"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.0700 0 0.2660" size="0.0630 0.0210"
+            rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0963 0.0613 0.1663" size="0.0070 0.0560"
+            material="silver_metal" contype="0" conaffinity="0"/>
+
+      <!-- Underside Fireproof 6S LiPo Battery Pack (Orange-Red) -->
+      <geom name="uav1_batt" type="box" pos="-0.0438 0 -0.0665"
+            size="0.1365 0.0840 0.0490" rgba="0.88 0.30 0.08 1" contype="0" conaffinity="0"/>
+
+      <!-- Front Dual EO + LWIR Thermal Gimbal Pod -->
+      <geom type="box" pos="0.1488 0 -0.0788" size="0.0665 0.0805 0.0560"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- EO Zoom Lens (Sapphire Blue) -->
+      <geom type="cylinder" pos="0.2188 0.0350 -0.0805" euler="0 90 0"
+            size="0.0315 0.0140" rgba="0.12 0.42 0.82 1" contype="0" conaffinity="0"/>
+      <!-- LWIR Thermal Lens (Metallic Gold Germanium) -->
+      <geom type="cylinder" pos="0.2188 -0.0350 -0.0805" euler="0 90 0"
+            size="0.0262 0.0140" rgba="0.85 0.65 0.18 1" contype="0" conaffinity="0"/>
+
+      <!-- Dual Carbon Landing Skids -->
+      <geom type="capsule" fromto="-0.1050 0.1400 -0.0175 -0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 0.1400 -0.0175 0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 0.2013 -0.2415 0.2450 0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+
+      <geom type="capsule" fromto="-0.1050 -0.1400 -0.0175 -0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 -0.1400 -0.0175 0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 -0.2013 -0.2415 0.2450 -0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+      
+        <!-- Arm fl -->
+        <geom name="uav1_arm_fl" type="capsule" fromto="0 0 0.0175 0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav1_motor_fl" type="cylinder" pos="0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav1_bell_fl" type="cylinder" pos="0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav1_led_fl" type="sphere" pos="0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.10 0.90 0.25 1" contype="0" conaffinity="0"/>
+        <body name="uav1_rotor_fl" pos="0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav1_prop_jnt_fl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm fr -->
+        <geom name="uav1_arm_fr" type="capsule" fromto="0 0 0.0175 0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav1_motor_fr" type="cylinder" pos="0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav1_bell_fr" type="cylinder" pos="0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav1_led_fr" type="sphere" pos="0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.95 0.15 0.15 1" contype="0" conaffinity="0"/>
+        <body name="uav1_rotor_fr" pos="0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav1_prop_jnt_fr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rl -->
+        <geom name="uav1_arm_rl" type="capsule" fromto="0 0 0.0175 -0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav1_motor_rl" type="cylinder" pos="-0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav1_bell_rl" type="cylinder" pos="-0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav1_led_rl" type="sphere" pos="-0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav1_rotor_rl" pos="-0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav1_prop_jnt_rl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rr -->
+        <geom name="uav1_arm_rr" type="capsule" fromto="0 0 0.0175 -0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav1_motor_rr" type="cylinder" pos="-0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav1_bell_rr" type="cylinder" pos="-0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav1_led_rr" type="sphere" pos="-0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav1_rotor_rr" pos="-0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav1_prop_jnt_rr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+    </body>
+    <body name="uav_2" pos="16.500 16.000 8.842">
+      <freejoint name="uav2_free"/>
+      <inertial pos="0 0 0" mass="4.5" diaginertia="0.042 0.042 0.075"/>
+      <site name="uav2_center" pos="0 0 0" size="0.02"/>
+
+      <!-- Collision hull for clean ground contact -->
+      <geom name="uav2_col" type="box" pos="0 0 -0.0875" size="0.2450 0.2450 0.1663"
+            rgba="0 0 0 0" contype="1" conaffinity="1"/>
+
+      <!-- Main Carbon-Fiber Octagonal Chassis & Avionics Stack -->
+      <geom name="uav2_plate_bot" type="cylinder" pos="0 0 0.0000" size="0.2188 0.0210"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav2_plate_top" type="cylinder" pos="0 0 0.0840" size="0.2013 0.0175"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav2_avionics" type="box" pos="0 0 0.0420" size="0.1488 0.1260 0.0350"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- Team Accent Canopy Ring (Color-Coded per UAV) -->
+      <geom name="uav2_accent" type="cylinder" pos="0 0 0.1050" size="0.1663 0.0175"
+            rgba="0.17 0.68 0.24 1" contype="0" conaffinity="0"/>
+
+      <!-- Top RTK-GNSS Mushroom Antenna + ADS-B Rod -->
+      <geom type="cylinder" pos="-0.0700 0 0.1837" size="0.0140 0.0735"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.0700 0 0.2660" size="0.0630 0.0210"
+            rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0963 0.0613 0.1663" size="0.0070 0.0560"
+            material="silver_metal" contype="0" conaffinity="0"/>
+
+      <!-- Underside Fireproof 6S LiPo Battery Pack (Orange-Red) -->
+      <geom name="uav2_batt" type="box" pos="-0.0438 0 -0.0665"
+            size="0.1365 0.0840 0.0490" rgba="0.88 0.30 0.08 1" contype="0" conaffinity="0"/>
+
+      <!-- Front Dual EO + LWIR Thermal Gimbal Pod -->
+      <geom type="box" pos="0.1488 0 -0.0788" size="0.0665 0.0805 0.0560"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- EO Zoom Lens (Sapphire Blue) -->
+      <geom type="cylinder" pos="0.2188 0.0350 -0.0805" euler="0 90 0"
+            size="0.0315 0.0140" rgba="0.12 0.42 0.82 1" contype="0" conaffinity="0"/>
+      <!-- LWIR Thermal Lens (Metallic Gold Germanium) -->
+      <geom type="cylinder" pos="0.2188 -0.0350 -0.0805" euler="0 90 0"
+            size="0.0262 0.0140" rgba="0.85 0.65 0.18 1" contype="0" conaffinity="0"/>
+
+      <!-- Dual Carbon Landing Skids -->
+      <geom type="capsule" fromto="-0.1050 0.1400 -0.0175 -0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 0.1400 -0.0175 0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 0.2013 -0.2415 0.2450 0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+
+      <geom type="capsule" fromto="-0.1050 -0.1400 -0.0175 -0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 -0.1400 -0.0175 0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 -0.2013 -0.2415 0.2450 -0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+      
+        <!-- Arm fl -->
+        <geom name="uav2_arm_fl" type="capsule" fromto="0 0 0.0175 0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav2_motor_fl" type="cylinder" pos="0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav2_bell_fl" type="cylinder" pos="0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav2_led_fl" type="sphere" pos="0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.10 0.90 0.25 1" contype="0" conaffinity="0"/>
+        <body name="uav2_rotor_fl" pos="0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav2_prop_jnt_fl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm fr -->
+        <geom name="uav2_arm_fr" type="capsule" fromto="0 0 0.0175 0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav2_motor_fr" type="cylinder" pos="0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav2_bell_fr" type="cylinder" pos="0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav2_led_fr" type="sphere" pos="0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.95 0.15 0.15 1" contype="0" conaffinity="0"/>
+        <body name="uav2_rotor_fr" pos="0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav2_prop_jnt_fr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rl -->
+        <geom name="uav2_arm_rl" type="capsule" fromto="0 0 0.0175 -0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav2_motor_rl" type="cylinder" pos="-0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav2_bell_rl" type="cylinder" pos="-0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav2_led_rl" type="sphere" pos="-0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav2_rotor_rl" pos="-0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav2_prop_jnt_rl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rr -->
+        <geom name="uav2_arm_rr" type="capsule" fromto="0 0 0.0175 -0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav2_motor_rr" type="cylinder" pos="-0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav2_bell_rr" type="cylinder" pos="-0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav2_led_rr" type="sphere" pos="-0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav2_rotor_rr" pos="-0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav2_prop_jnt_rr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+    </body>
+    <body name="uav_3" pos="-13.000 14.000 9.445">
+      <freejoint name="uav3_free"/>
+      <inertial pos="0 0 0" mass="4.5" diaginertia="0.042 0.042 0.075"/>
+      <site name="uav3_center" pos="0 0 0" size="0.02"/>
+
+      <!-- Collision hull for clean ground contact -->
+      <geom name="uav3_col" type="box" pos="0 0 -0.0875" size="0.2450 0.2450 0.1663"
+            rgba="0 0 0 0" contype="1" conaffinity="1"/>
+
+      <!-- Main Carbon-Fiber Octagonal Chassis & Avionics Stack -->
+      <geom name="uav3_plate_bot" type="cylinder" pos="0 0 0.0000" size="0.2188 0.0210"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav3_plate_top" type="cylinder" pos="0 0 0.0840" size="0.2013 0.0175"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom name="uav3_avionics" type="box" pos="0 0 0.0420" size="0.1488 0.1260 0.0350"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- Team Accent Canopy Ring (Color-Coded per UAV) -->
+      <geom name="uav3_accent" type="cylinder" pos="0 0 0.1050" size="0.1663 0.0175"
+            rgba="0.58 0.38 0.78 1" contype="0" conaffinity="0"/>
+
+      <!-- Top RTK-GNSS Mushroom Antenna + ADS-B Rod -->
+      <geom type="cylinder" pos="-0.0700 0 0.1837" size="0.0140 0.0735"
+            material="carbon" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.0700 0 0.2660" size="0.0630 0.0210"
+            rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0963 0.0613 0.1663" size="0.0070 0.0560"
+            material="silver_metal" contype="0" conaffinity="0"/>
+
+      <!-- Underside Fireproof 6S LiPo Battery Pack (Orange-Red) -->
+      <geom name="uav3_batt" type="box" pos="-0.0438 0 -0.0665"
+            size="0.1365 0.0840 0.0490" rgba="0.88 0.30 0.08 1" contype="0" conaffinity="0"/>
+
+      <!-- Front Dual EO + LWIR Thermal Gimbal Pod -->
+      <geom type="box" pos="0.1488 0 -0.0788" size="0.0665 0.0805 0.0560"
+            material="metal_dark" contype="0" conaffinity="0"/>
+      <!-- EO Zoom Lens (Sapphire Blue) -->
+      <geom type="cylinder" pos="0.2188 0.0350 -0.0805" euler="0 90 0"
+            size="0.0315 0.0140" rgba="0.12 0.42 0.82 1" contype="0" conaffinity="0"/>
+      <!-- LWIR Thermal Lens (Metallic Gold Germanium) -->
+      <geom type="cylinder" pos="0.2188 -0.0350 -0.0805" euler="0 90 0"
+            size="0.0262 0.0140" rgba="0.85 0.65 0.18 1" contype="0" conaffinity="0"/>
+
+      <!-- Dual Carbon Landing Skids -->
+      <geom type="capsule" fromto="-0.1050 0.1400 -0.0175 -0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 0.1400 -0.0175 0.1400 0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 0.2013 -0.2415 0.2450 0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+
+      <geom type="capsule" fromto="-0.1050 -0.1400 -0.0175 -0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.1050 -0.1400 -0.0175 0.1400 -0.2013 -0.2363"
+            size="0.0140" material="carbon" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.2450 -0.2013 -0.2415 0.2450 -0.2013 -0.2415"
+            size="0.0175" material="carbon" contype="0" conaffinity="0"/>
+      
+        <!-- Arm fl -->
+        <geom name="uav3_arm_fl" type="capsule" fromto="0 0 0.0175 0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav3_motor_fl" type="cylinder" pos="0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav3_bell_fl" type="cylinder" pos="0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav3_led_fl" type="sphere" pos="0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.10 0.90 0.25 1" contype="0" conaffinity="0"/>
+        <body name="uav3_rotor_fl" pos="0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav3_prop_jnt_fl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm fr -->
+        <geom name="uav3_arm_fr" type="capsule" fromto="0 0 0.0175 0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav3_motor_fr" type="cylinder" pos="0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav3_bell_fr" type="cylinder" pos="0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav3_led_fr" type="sphere" pos="0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.95 0.15 0.15 1" contype="0" conaffinity="0"/>
+        <body name="uav3_rotor_fr" pos="0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav3_prop_jnt_fr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rl -->
+        <geom name="uav3_arm_rl" type="capsule" fromto="0 0 0.0175 -0.4025 0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav3_motor_rl" type="cylinder" pos="-0.4025 0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav3_bell_rl" type="cylinder" pos="-0.4025 0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav3_led_rl" type="sphere" pos="-0.4347 0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav3_rotor_rl" pos="-0.4025 0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav3_prop_jnt_rl" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+        <!-- Arm rr -->
+        <geom name="uav3_arm_rr" type="capsule" fromto="0 0 0.0175 -0.4025 -0.4025 0.0438"
+              size="0.0262" material="carbon" contype="0" conaffinity="0"/>
+        <geom name="uav3_motor_rr" type="cylinder" pos="-0.4025 -0.4025 0.0665"
+              size="0.0490 0.0315" material="metal_dark" contype="0" conaffinity="0"/>
+        <geom name="uav3_bell_rr" type="cylinder" pos="-0.4025 -0.4025 0.0980"
+              size="0.0420 0.0140" material="silver_metal" contype="0" conaffinity="0"/>
+        <geom name="uav3_led_rr" type="sphere" pos="-0.4347 -0.4347 0.0315"
+              size="0.0245" rgba="0.20 0.65 1.00 1" contype="0" conaffinity="0"/>
+        <body name="uav3_rotor_rr" pos="-0.4025 -0.4025 0.1190">
+          <inertial pos="0 0 0" mass="0.001" diaginertia="1e-6 1e-6 1e-6"/>
+          <joint name="uav3_prop_jnt_rr" type="hinge" axis="0 0 1" damping="0.0"/>
+          <geom type="box" size="0.2712 0.0280 0.0053" material="prop_blade" contype="0" conaffinity="0"/>
+          <geom type="cylinder" size="0.2712 0.0035" rgba="0.78 0.86 0.95 0.16" contype="0" conaffinity="0"/>
+        </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    
+    <general name="uav0_thrust" site="uav0_center" gear="0 0 1 0 0 0" ctrlrange="0 96"/>
+    <general name="uav0_tx"     site="uav0_center" gear="0 0 0 1 0 0" ctrlrange="-12 12"/>
+    <general name="uav0_ty"     site="uav0_center" gear="0 0 0 0 1 0" ctrlrange="-12 12"/>
+    <general name="uav0_tz"     site="uav0_center" gear="0 0 0 0 0 1" ctrlrange="-6 6"/>
+    <general name="uav1_thrust" site="uav1_center" gear="0 0 1 0 0 0" ctrlrange="0 96"/>
+    <general name="uav1_tx"     site="uav1_center" gear="0 0 0 1 0 0" ctrlrange="-12 12"/>
+    <general name="uav1_ty"     site="uav1_center" gear="0 0 0 0 1 0" ctrlrange="-12 12"/>
+    <general name="uav1_tz"     site="uav1_center" gear="0 0 0 0 0 1" ctrlrange="-6 6"/>
+    <general name="uav2_thrust" site="uav2_center" gear="0 0 1 0 0 0" ctrlrange="0 96"/>
+    <general name="uav2_tx"     site="uav2_center" gear="0 0 0 1 0 0" ctrlrange="-12 12"/>
+    <general name="uav2_ty"     site="uav2_center" gear="0 0 0 0 1 0" ctrlrange="-12 12"/>
+    <general name="uav2_tz"     site="uav2_center" gear="0 0 0 0 0 1" ctrlrange="-6 6"/>
+    <general name="uav3_thrust" site="uav3_center" gear="0 0 1 0 0 0" ctrlrange="0 96"/>
+    <general name="uav3_tx"     site="uav3_center" gear="0 0 0 1 0 0" ctrlrange="-12 12"/>
+    <general name="uav3_ty"     site="uav3_center" gear="0 0 0 0 1 0" ctrlrange="-12 12"/>
+    <general name="uav3_tz"     site="uav3_center" gear="0 0 0 0 0 1" ctrlrange="-6 6"/>
+  </actuator>
+</mujoco>
