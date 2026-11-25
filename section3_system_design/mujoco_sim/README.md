@@ -1,6 +1,6 @@
-# MuJoCo 4.0 Full 6-DOF Physics Simulation (`section3_system_design/mujoco_sim/`)
+# MuJoCo Full 6-DOF Physics Simulation (`section3_system_design/mujoco_sim/`)
 
-Full 6-DOF rigid-body physics simulations built in **MuJoCo 4.0.1** (200 Hz RK4 integration) for the **ROSE5770 Mini-Project** (*Cooperative Multi-UAV Swarm System for Early Hill Fire Detection and Perimeter Tracking in Hong Kong Country Parks*).
+Full 6-DOF rigid-body physics simulations built in **MuJoCo 3.17** (200 Hz RK4 integration) for the **ROSE5770 Mini-Project** (*Cooperative Multi-UAV Swarm System for Early Hill Fire Detection and Perimeter Tracking in Hong Kong Country Parks*).
 
 ## Custom 1-to-1 MJCF Models (`build_mjcf.py`)
 
@@ -23,12 +23,15 @@ Every hardware module listed in Report **Table 2** is explicitly modeled in 3D g
 
 ```bash
 cd section3_system_design/mujoco_sim
-uv venv .venv && uv pip install --python .venv/bin/python mujoco numpy pillow imageio imageio-ffmpeg matplotlib
+uv venv .venv && uv pip install --python .venv/bin/python "mujoco>=3.2,<4.0" numpy pillow imageio imageio-ffmpeg matplotlib
 
-# 1) Regenerate all HD PNG renders and 30 FPS MP4 videos (headless)
+# 1) Regenerate all HD PNG renders, 1-to-1 hardware blueprint, and 30 FPS MP4 videos (headless)
 .venv/bin/python run_mujoco_demos.py
 
-# 2) Open the native dark-panel interactive MuJoCo GUI viewer on macOS
+# 2) Inspect static 1-to-1 3D UAV design model (use plain python on macOS; press Space to pause gravity)
+.venv/bin/python -m mujoco.viewer --mjcf=models/uav_single_scene.xml
+
+# 3) Run live interactive dynamic flight simulation (uses mjpython on macOS)
 .venv/bin/mjpython interactive_viewer.py --scene swarm
 .venv/bin/mjpython interactive_viewer.py --scene single
 ```

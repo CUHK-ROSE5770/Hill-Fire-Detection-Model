@@ -6,7 +6,7 @@ This folder contains the complete Section 3 report manuscript, self-created arch
 
 | File | Description | Outputs in `outputs/` |
 | :--- | :--- | :--- |
-| `Section3_System_Design_and_Methodology.md` | Complete English Section 3 report (~950 prose words, excl. tables/figures/refs), Table 2, Table 3, and APA 6th references | — |
+| `Section3_System_Design_and_Methodology.md` | Complete English Section 3 report (aligned 1-to-1 with all Python & MuJoCo simulations), Table 3.1, Table 3.2, Figures 3.1–3.6, and APA 6th references | — |
 | `generate_architecture_fig.py` | Self-created 300 DPI decentralized swarm system architecture mapped to Course Figure 2 | `figure2_system_architecture.png` |
 | `swarm_sim.py` | 2.5D HK hillside DEM + wind-driven elliptical fire + 4-UAV decentralized APF/Voronoi swarm + battery-swap relay vs. Single-UAV baseline | `figure4_swarm_simulation.png`, `swarm_demo.mp4`, `swarm_demo.gif`, `simulation_metrics.json` |
 | `monte_carlo_eval.py` | 30-trial randomized Monte Carlo scalability study (`N = 1, 2, 4, 6`) + APF/reciprocal safety barrier ablation (`OFF` vs `ON`) | `figure_s1_monte_carlo_ablation.png`, `monte_carlo_metrics.json` |
