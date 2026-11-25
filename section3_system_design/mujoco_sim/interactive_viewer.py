@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """
-Native Interactive MuJoCo GUI Launcher (macOS mjpython compatible).
+Native Interactive MuJoCo GUI Launcher (macOS mjpython compatible) for the
+upgraded 1-to-1 Table 2 Industrial 4.5 kg UAV (4 individual motor actuators + 2-axis gimbal).
 
 Usage (from section3_system_design/mujoco_sim):
     .venv/bin/mjpython interactive_viewer.py --scene swarm
     .venv/bin/mjpython interactive_viewer.py --scene single
-
-Opens the authentic dark-panel MuJoCo 3D viewer window where you can orbit the
-camera freely, inspect sensors/physics, or screen-record live demonstrations.
 """
 
 import argparse
@@ -34,7 +32,7 @@ from run_mujoco_demos import (
 def run_interactive_single(base_dir: Path):
     model = mujoco.MjModel.from_xml_path(str(base_dir / "models" / "uav_single_scene.xml"))
     data = mujoco.MjData(model)
-    ctrl = CascadedPIDController(0, kp_xy=3.4, kd_xy=3.1, ki_xy=0.8)
+    ctrl = CascadedPIDController(0, arm_xy=0.23, kp_xy=3.4, kd_xy=3.1, ki_xy=0.8)
     dt = model.opt.timestep
 
     with mujoco.viewer.launch_passive(model, data) as viewer:
@@ -50,19 +48,15 @@ def run_interactive_single(base_dir: Path):
 
             if t < 2.0:
                 s = t / 2.0
-                p_des = np.array([-1.2, 0.0, 0.16 + 0.99 * (3 * s * s - 2 * s * s * s)])
-                v_des = np.zeros(3)
+                p_des = np.array([-1.2, 0.0, 0.18 + 0.97 * (3 * s * s - 2 * s * s * s)])
             elif t < 9.0:
                 u = (t - 2.0) / 7.0
                 u_sm = 3 * u * u - 2 * u * u * u
                 p_des = np.array([-1.2 + 5.8 * u_sm, 1.15 * math.sin(2.0 * math.pi * u_sm), 1.15])
-                v_des = np.zeros(3)
             else:
                 p_des = np.array([4.6, 0.0, 1.15])
-                v_des = np.zeros(3)
 
-            u_act, _ = ctrl.compute_wrench(pos, vel, quat, omega, p_des, v_des, dt=dt)
-            data.ctrl[0:4] = u_act
+            data.ctrl[0:6] = ctrl.compute_controls(pos, vel, quat, omega, p_des, np.zeros(3), dt=dt)
             mujoco.mj_step(model, data)
             spin_propellers(model, data, 1, data.time)
             viewer.sync()
@@ -74,7 +68,7 @@ def run_interactive_single(base_dir: Path):
 def run_interactive_swarm(base_dir: Path):
     model = mujoco.MjModel.from_xml_path(str(base_dir / "models" / "swarm_hillside_scene.xml"))
     data = mujoco.MjData(model)
-    ctrls = [CascadedPIDController(i, kp_xy=2.4, kd_xy=2.6, ki_xy=0.3) for i in range(4)]
+    ctrls = [CascadedPIDController(i, arm_xy=0.23 * 1.75, kp_xy=2.4, kd_xy=2.6, ki_xy=0.3) for i in range(4)]
     dt = model.opt.timestep
     trails = [[] for _ in range(4)]
     base_phi = 0.0
@@ -117,10 +111,10 @@ def run_interactive_swarm(base_dir: Path):
                 elif states[i] == "RTH":
                     txy = HOME_MJ.copy()
                     dh = float(np.linalg.norm(HOME_MJ - pxy))
-                    z_des = float(eval_hillside_z(pxy[0], pxy[1])) + 0.65 + 3.95 * np.clip((dh - 1.5) / 10.0, 0.0, 1.0)
+                    z_des = float(eval_hillside_z(pxy[0], pxy[1])) + 0.68 + 3.92 * np.clip((dh - 1.5) / 10.0, 0.0, 1.0)
                 elif states[i] == "SWAP":
                     txy = HOME_MJ.copy()
-                    z_des = float(eval_hillside_z(HOME_MJ[0], HOME_MJ[1])) + 0.62
+                    z_des = float(eval_hillside_z(HOME_MJ[0], HOME_MJ[1])) + 0.65
                 else:
                     txy = pxy + np.array([0.4, 0.4])
                     z_des = float(eval_hillside_z(pxy[0], pxy[1])) + 4.6
@@ -128,11 +122,12 @@ def run_interactive_swarm(base_dir: Path):
                 err = txy - pxy
                 ed = float(np.linalg.norm(err))
                 step_xy = pxy + (err / ed) * min(ed, 3.8) if ed > 1e-6 else pxy
-                u_act, _ = ctrls[i].compute_wrench(
+                yaw_d = math.atan2(center[1] - pxy[1], center[0] - pxy[0]) if states[i] == "TRACK" else 0.0
+                data.ctrl[6 * i:6 * i + 6] = ctrls[i].compute_controls(
                     positions[i], vels[i], quats[i], omegas[i],
-                    np.array([step_xy[0], step_xy[1], z_des]), np.zeros(3), dt=dt
+                    np.array([step_xy[0], step_xy[1], z_des]), np.zeros(3),
+                    yaw_des=yaw_d, gimbal_pitch_target=0.55, dt=dt
                 )
-                data.ctrl[4 * i:4 * i + 4] = u_act
 
             mujoco.mj_step(model, data)
             spin_propellers(model, data, 4, t)

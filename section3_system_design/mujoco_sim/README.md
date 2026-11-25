@@ -2,17 +2,22 @@
 
 Full 6-DOF rigid-body physics simulations built in **MuJoCo 4.0.1** (200 Hz RK4 integration) for the **ROSE5770 Mini-Project** (*Cooperative Multi-UAV Swarm System for Early Hill Fire Detection and Perimeter Tracking in Hong Kong Country Parks*).
 
-## Custom MJCF Models (`build_mjcf.py`)
+## Custom 1-to-1 MJCF Models (`build_mjcf.py`)
 
-1. **`models/uav_single_scene.xml`** — Custom **4.5 kg, 650 mm carbon-fiber X4 Hill-Fire UAV** (matching Table 2 mass `4.5 kg` and inertia `diag(0.042, 0.042, 0.075) kg·m²`) equipped with spinning rotors, dual EO + LWIR thermal gimbal pod, RTK-GNSS mushroom antenna, ADS-B rod, orange fireproof LiPo pack, and navigation LEDs inside the classic MuJoCo checkerboard arena with obstacle pillars.
-2. **`models/swarm_hillside_scene.xml`** — **4 full-physics 6-DOF UAVs** operating over a 3D Hong Kong Country Park `<hfield>` mountain ridge (`assets/hk_hillside_hfield.png`) with a valley battery-swap helipad, draped dynamic 3D fire rings, rising smoke puffs, glowing 3D flight trails, and ground-projected sensor FOV rings.
+Every hardware module listed in Report **Table 2** is explicitly modeled in 3D geometry, individual actuation, and MuJoCo `<sensor>` blocks:
+
+1. **`models/uav_single_scene.xml`** — Custom **4.50 kg, 650 mm woven carbon-fiber X4 Hill-Fire UAV** (`4.38 kg` frame/avionics/battery + `0.10 kg` articulated 2-axis gimbal + `0.02 kg` rotors = `4.50 kg` exact):
+   - **Airframe & Power**: Woven carbon octagonal plates (`assets/carbon_weave.png`), 8 CNC standoffs, central green PDB, CNC red arm-folding clamps, 4 arm-mounted finned **40A ESCs**, 4 **BLDC motors** driven by **4 individual motor-site thrust+reaction-torque actuators (`0–24 N`)**, tapered carbon propellers with safety-yellow tips, fireproof hard-shell **6S 16,000 mAh LiPo** with straps & XT90 port, and carbon T-skid landing gear.
+   - **Avionics & Sensors**: Anti-vibration damped **Pixhawk / PX4 Cube** (9-DOF IMU + baro), **NVIDIA Jetson Orin Nano** (finned aluminum heatsink + green fan), **articulated 2-axis stabilized EO + LWIR thermal gimbal** (`roll`/`pitch` servo joints), **RTK-GNSS mast**, **downward Laser Altimeter pod** with real MuJoCo `<rangefinder>` sensor, **Ad-hoc Mesh radio + dual MIMO antennas**, **4G/5G cellular paddle**, and **ADS-B In receiver + 1090 MHz stub**.
+2. **`models/swarm_hillside_scene.xml`** — **4 full-physics 6-DOF UAVs** over a 3D Hong Kong Country Park `<hfield>` mountain ridge (`assets/hk_hillside_hfield.png`) with valley battery-swap helipad, draped dynamic 3D fire rings, rising smoke puffs, glowing 3D flight trails, and ground-projected sensor FOV rings.
 
 ## Generated High-Resolution Outputs (`outputs/`)
 
-- `mujoco_uav_closeup.png` — 1920×1080 studio hero close-up of the custom 4.5 kg Hill-Fire UAV.
-- `mujoco_single_showcase.png` & `mujoco_single_demo.mp4` — Smooth S-curve obstacle avoidance (`RMSE = 0.325 m`) + sudden 10 m/s crosswind gust rejection (`peak drift = 0.194 m`, `peak tilt = 14.9° ≤ ±15°`).
-- `mujoco_swarm_showcase.png` & `mujoco_swarm_demo.mp4` — 4-UAV decentralized hillside patrol, APF fire-perimeter ring tracking, and `UAV-2` tangent RTH descent with 3-UAV self-healing (`0 collisions`, min spacing `4.68 m` scaled / `46.8 m` full-scale equivalent).
-- `mujoco_metrics.json` — Verified physics metrics.
+- `mujoco_uav_annotated_blueprint.png` — **1-to-1 Table 2 Hardware Callout Blueprint** (front & rear 3/4 views with exact 3D-to-2D projected callouts for every hardware module).
+- `mujoco_uav_closeup.png` — 1920×1080 studio hero close-up of the industrial 4.50 kg Hill-Fire UAV.
+- `mujoco_single_showcase.png` & `mujoco_single_demo.mp4` — Smooth S-curve obstacle avoidance (`RMSE = 0.322 m`) + sudden 10 m/s crosswind gust rejection (`peak drift = 0.193 m`, `peak tilt = 14.89° ≤ ±15°`, active 2-axis gimbal stabilization, live laser altimeter `<rangefinder>` mean error `0.040 m`).
+- `mujoco_swarm_showcase.png` & `mujoco_swarm_demo.mp4` — 4-UAV decentralized hillside patrol, APF fire-perimeter ring tracking, and `UAV-2` tangent RTH descent with 3-UAV self-healing (`0 collisions`, min spacing `4.28 m` scaled / `42.8 m` full-scale equivalent).
+- `mujoco_metrics.json` — Verified physics and sensor telemetry metrics.
 
 ## Setup & Running Locally (macOS / Linux)
 

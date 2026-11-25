@@ -58,7 +58,7 @@ A Python 2.5D/3D simulation suite (`swarm_sim.py`, `swarm_3d_sim.py`, `monte_car
 | **6-DOF PID 10 m/s Gust Rejection** (`Std PID` vs `PID+ESO`) | 0.93 m peak drift | **0.25 m peak drift** | **-73.3%** drift; tilt ≤ 14.9° |
 | **Ray–DEM Geolocation (200 Views)** (`Flat` vs `Ray–DEM`) | 20.81 m mean err | **0.79 m mean err** | **-96.2%** localization error |
 | **Minimum-Snap Patrol Smoothness** (`Linear` vs `Min-Snap`) | 1.98 m/s³ RMS jerk | **0.42 m/s³ RMS jerk** | **-78.8%** jerk; **-49.8%** peak acc |
-| **MuJoCo 4.0 6-DOF Physics** (`mujoco_sim/`) | 10 m/s gust + 4-UAV `<hfield>` | **0.19 m drift; 0 collisions** | Tilt ≤ **14.9°**; min sep **46.8 m** eq. |
+| **MuJoCo 4.0 6-DOF Physics** (`mujoco_sim/`) | 10 m/s gust + 4-UAV `<hfield>` | **0.19 m drift; 0 collisions** | Tilt ≤ **14.9°**; min sep **42.8 m** eq.; LiDAR err **0.04 m** |
 
 ![Figure 4: Multi-UAV Cooperative Hill-Fire Detection & Perimeter Tracking Simulation](outputs/figure4_swarm_simulation.png)
 *Figure 4. Self-created 2.5D multi-UAV cooperative simulation results: (a) Stage 1→2 Voronoi patrol and fire summon; (b) Stage 3 tangent RTH detour of UAV-2 and 3-UAV self-healing formation; (c) real-time perimeter coverage comparison against single-UAV baseline; (d) inter-UAV and fire-core safety clearance verification.*

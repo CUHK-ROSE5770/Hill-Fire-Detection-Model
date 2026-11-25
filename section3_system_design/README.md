@@ -13,7 +13,7 @@ This folder contains the complete Section 3 report manuscript, self-created arch
 | `quadrotor_pid_sim.py` | Nonlinear 6-DOF 4.5 kg quadrotor cascaded PID + ESO wind-gust rejection (10 m/s ridge gust) + self-created PID block diagram | `figure_s2_cascaded_pid_control.png`, `pid_control_metrics.json` |
 | `ray_dem_and_minsnap_eval.py` | 200-viewpoint Ray–DEM vs. flat-ground hillside geolocation accuracy (L5) + 7th-order $C^4$ Minimum-Snap patrol smoothness (L4) | `figure_s3_ray_dem_minsnap.png`, `ray_dem_minsnap_metrics.json` |
 | `swarm_3d_sim.py` | True 3D terrain-following HK hillside visualization with draped 3D fire & translucent FOV cones + rotating 3D PPT animation | `figure_s4_3d_hillside_swarm.png`, `swarm_3d_demo.mp4`, `swarm_3d_demo.gif` |
-| `mujoco_sim/` | **MuJoCo 4.0 full 6-DOF rigid-body physics simulator** (custom 4.5 kg carbon UAV MJCF + 4-UAV 3D HK hillside `<hfield>` swarm + native `mjpython` GUI viewer) | `mujoco_uav_closeup.png`, `mujoco_single_showcase.png`, `mujoco_swarm_showcase.png`, `mujoco_single_demo.mp4`, `mujoco_swarm_demo.mp4` |
+| `mujoco_sim/` | **MuJoCo 4.0 full 6-DOF rigid-body physics simulator** (1-to-1 Table 2 industrial 4.5 kg carbon UAV MJCF with 4 individual motor actuators, 2-axis active gimbal, real `<sensor>` suite + 4-UAV 3D `<hfield>` swarm) | `mujoco_uav_annotated_blueprint.png`, `mujoco_uav_closeup.png`, `mujoco_single_showcase.png`, `mujoco_swarm_showcase.png`, `mujoco_single_demo.mp4`, `mujoco_swarm_demo.mp4` |
 
 ## Quick Start
 

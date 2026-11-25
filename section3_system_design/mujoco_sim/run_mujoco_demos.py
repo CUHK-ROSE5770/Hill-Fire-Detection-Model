@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
 """
-Full 6-DOF MuJoCo Physics Simulation & HD Offscreen Renderer for ROSE5770 Section 3.
+Full 6-DOF MuJoCo Physics Simulation & 1-to-1 Annotated Hardware Blueprint Renderer.
 
-Runs TWO authentic MuJoCo 4.x rigid-body physics scenes (200 Hz RK4 integration):
-  1. Single 4.5 kg Carbon-Fiber UAV:
-     - Hero studio close-up render (1920x1080) with ground shadow & spinning props
-     - S-Curve obstacle avoidance + sudden 10 m/s ridge crosswind gust rejection
-     - Outputs: mujoco_uav_closeup.png, mujoco_single_showcase.png, mujoco_single_demo.mp4
-  2. 4-UAV Decentralized Hill-Fire Swarm Over 3D Hong Kong Hillside <hfield>:
-     - Stage 1: Voronoi patrol & early fire detection
-     - Stage 2: Synchronized 4-UAV APF perimeter tracking around expanding 3D hillside fire
-     - Stage 3: UAV-2 low-battery tangent RTH descent to valley swap pad & 3-UAV self-healing
-     - Renders glowing 3D flight trails, dynamic 3D fire rings & sensor FOV rings inside MuJoCo!
-     - Outputs: mujoco_swarm_showcase.png (2x2 HD), mujoco_swarm_demo.mp4 (30 FPS), mujoco_metrics.json
+Upgrades over v1:
+  - Drives 4 INDIVIDUAL motor-site thrust/reaction-torque actuators per UAV (0-24 N each)
+    instead of a lumped central wrench — MuJoCo computes exact X4 roll/pitch/yaw physics!
+  - Drives ACTIVE 2-axis EO/LWIR gimbal stabilization servos countering UAV roll & pitch!
+  - Reads REAL MuJoCo <sensor> outputs (9-DOF IMU, RTK-GNSS pose, downward Laser Altimeter)!
+  - Generates:
+      * outputs/mujoco_uav_closeup.png              (1920x1080 hero studio render)
+      * outputs/mujoco_uav_annotated_blueprint.png  (1-to-1 Table 2 Hardware Callout Blueprint!)
+      * outputs/mujoco_single_showcase.png & .mp4   (S-curve avoidance + 10 m/s gust rejection)
+      * outputs/mujoco_swarm_showcase.png & .mp4    (4-UAV 3D HK hillside swarm + RTH self-healing)
+      * outputs/mujoco_metrics.json                 (verified physics + sensor telemetry)
 """
 
 import json
@@ -29,45 +29,47 @@ from PIL import Image
 
 from build_mjcf import build_all, eval_hillside_z
 
-# 4.5 kg Quadrotor Control Constants (consistent with Table 2)
-MASS = 4.5
+MASS = 4.50
 G = 9.81
-L_ARM = 0.325
 T_MAX_MOTOR = 24.0
 C_YAW = 0.02
 TILT_CLAMP = math.radians(15.0)
 
-_A_ARM = L_ARM / math.sqrt(2.0)
-M_MIX = np.array([
-    [1.0, 1.0, 1.0, 1.0],
-    [-_A_ARM, _A_ARM, _A_ARM, -_A_ARM],
-    [_A_ARM, _A_ARM, -_A_ARM, -_A_ARM],
-    [C_YAW, -C_YAW, C_YAW, -C_YAW],
-])
-M_INV = np.linalg.inv(M_MIX)
+
+def build_motor_mixing_inv(arm_xy: float) -> np.ndarray:
+    """
+    Exact X4 motor mixing inverse mapping [F_z, tau_x, tau_y, tau_z] -> [T_fl, T_fr, T_rl, T_rr]
+    matching MJCF site coordinates:
+      FL (+a, +a, CCW -> -c_yaw), FR (+a, -a, CW -> +c_yaw),
+      RL (-a, +a, CW -> +c_yaw),  RR (-a, -a, CCW -> -c_yaw).
+    """
+    M = np.array([
+        [1.0,    1.0,    1.0,    1.0],
+        [arm_xy, -arm_xy, arm_xy, -arm_xy],
+        [-arm_xy, -arm_xy, arm_xy, arm_xy],
+        [-C_YAW,  C_YAW,  C_YAW, -C_YAW],
+    ])
+    return np.linalg.inv(M)
 
 
 def quat_to_euler_zyx(q: np.ndarray):
-    """Convert MuJoCo quaternion [w, x, y, z] -> (roll, pitch, yaw) radians."""
     w, x, y, z = q
-    sinr = 2.0 * (w * x + y * z)
-    cosr = 1.0 - 2.0 * (x * x + y * y)
-    roll = math.atan2(sinr, cosr)
-
-    sinp = np.clip(2.0 * (w * y - z * x), -1.0, 1.0)
-    pitch = math.asin(float(sinp))
-
-    siny = 2.0 * (w * z + x * y)
-    cosy = 1.0 - 2.0 * (y * y + z * z)
-    yaw = math.atan2(siny, cosy)
+    roll = math.atan2(2.0 * (w * x + y * z), 1.0 - 2.0 * (x * x + y * y))
+    pitch = math.asin(float(np.clip(2.0 * (w * y - z * x), -1.0, 1.0)))
+    yaw = math.atan2(2.0 * (w * z + x * y), 1.0 - 2.0 * (y * y + z * z))
     return roll, pitch, yaw
 
 
 class CascadedPIDController:
-    """Two-stage 6-DOF Cascaded PID + Disturbance Observer (ESO) + X4 Motor Saturation."""
+    """
+    Two-stage 6-DOF Cascaded PID + Disturbance Observer (ESO) outputting:
+      - 4 individual motor thrust commands [T_fl, T_fr, T_rl, T_rr] in [0, 24 N]
+      - 2 active gimbal stabilization angles [roll_cmd, pitch_cmd]
+    """
 
-    def __init__(self, uav_idx: int, kp_xy=3.2, kd_xy=2.9, ki_xy=0.6):
+    def __init__(self, uav_idx: int, arm_xy: float = 0.23, kp_xy=3.2, kd_xy=2.9, ki_xy=0.6):
         self.idx = uav_idx
+        self.M_inv = build_motor_mixing_inv(arm_xy)
         self.kp_xy = kp_xy
         self.kd_xy = kd_xy
         self.ki_xy = ki_xy
@@ -75,7 +77,8 @@ class CascadedPIDController:
         self.d_hat = np.zeros(3)
         self.prev_vel = None
 
-    def compute_wrench(self, pos, vel, quat, omega, p_des, v_des, yaw_des=0.0, dt=0.005, max_a_xy=4.0):
+    def compute_controls(self, pos, vel, quat, omega, p_des, v_des, yaw_des=0.0,
+                         gimbal_pitch_target=0.45, dt=0.005, max_a_xy=4.0):
         roll, pitch, yaw = quat_to_euler_zyx(quat)
 
         e_p = p_des - pos
@@ -91,7 +94,6 @@ class CascadedPIDController:
         az = 5.5 * e_p[2] + 4.2 * e_v[2] + 1.0 * self.int_pos[2] - self.d_hat[2]
         az = float(np.clip(az, -4.5, 6.5))
 
-        # World desired horizontal accel -> body frame (rotate by -yaw)
         cy, sy = math.cos(yaw), math.sin(yaw)
         ax_b = cy * ax + sy * ay
         ay_b = -sy * ax + cy * ay
@@ -102,21 +104,21 @@ class CascadedPIDController:
         thrust = MASS * (G + az) / max(0.75, math.cos(roll) * math.cos(pitch))
         thrust = float(np.clip(thrust, 0.2 * MASS * G, 4.0 * T_MAX_MOTOR))
 
-        # Shortest yaw error
         e_yaw = (yaw_des - yaw + math.pi) % (2.0 * math.pi) - math.pi
         tau_x = 9.5 * (phi_des - roll) - 2.1 * omega[0]
         tau_y = 9.5 * (theta_des - pitch) - 2.1 * omega[1]
         tau_z = 4.5 * e_yaw - 1.3 * omega[2]
 
-        # Enforce true X4 per-motor saturation limits [0, 24 N]
-        u_des = np.array([thrust, tau_x, tau_y, tau_z])
-        motors = np.clip(M_INV @ u_des, 0.0, T_MAX_MOTOR)
-        u_act = M_MIX @ motors
+        motors = np.clip(self.M_inv @ np.array([thrust, tau_x, tau_y, tau_z]), 0.0, T_MAX_MOTOR)
+        total_t = float(np.sum(motors))
 
-        # Update ESO disturbance estimate using measured acceleration residual
+        # Active 2-axis gimbal stabilization: counter UAV roll & pitch to keep EO/LWIR steady
+        g_roll = float(np.clip(-roll, -0.50, 0.50))
+        g_pitch = float(np.clip(gimbal_pitch_target - pitch, -0.30, 1.30))
+
+        # ESO disturbance update
         if self.prev_vel is not None:
             a_meas = (vel - self.prev_vel) / dt
-            # Expected world thrust accel
             cph, sph = math.cos(roll), math.sin(roll)
             cth, sth = math.cos(pitch), math.sin(pitch)
             b_z_world = np.array([
@@ -124,12 +126,12 @@ class CascadedPIDController:
                 sy * sth * cph - cy * sph,
                 cth * cph,
             ])
-            a_model = (u_act[0] / MASS) * b_z_world - np.array([0.0, 0.0, G])
+            a_model = (total_t / MASS) * b_z_world - np.array([0.0, 0.0, G])
             self.d_hat += 4.5 * ((a_meas - a_model) - self.d_hat) * dt
             self.d_hat = np.clip(self.d_hat, -3.5, 3.5)
         self.prev_vel = vel.copy()
 
-        return u_act, motors
+        return np.array([motors[0], motors[1], motors[2], motors[3], g_roll, g_pitch])
 
 
 def get_uav_state(model, data, idx: int):
@@ -143,8 +145,13 @@ def get_uav_state(model, data, idx: int):
     return pos, vel, quat, omega
 
 
+def read_laser_altimeter(model, data, idx: int) -> float:
+    sid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, f"uav{idx}_lidar")
+    adr = model.sensor_adr[sid]
+    return float(data.sensordata[adr])
+
+
 def spin_propellers(model, data, n_uav: int, t: float):
-    """Visually spin all 4 propellers on each UAV at high RPM."""
     for idx in range(n_uav):
         for s_idx, tag in enumerate(("fl", "fr", "rl", "rr")):
             jid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, f"uav{idx}_prop_jnt_{tag}")
@@ -154,7 +161,7 @@ def spin_propellers(model, data, n_uav: int, t: float):
 
 
 # -----------------------------
-# MuJoCo OpenGL Overlay Helpers (Trails, Fire Rings, FOV Rings)
+# MuJoCo OpenGL Overlay Helpers
 # -----------------------------
 def add_line_geom(scn, p1: np.ndarray, p2: np.ndarray, width: float, rgba):
     if scn.ngeom >= scn.maxgeom:
@@ -188,39 +195,144 @@ def draw_trail_in_scene(scn, pts: list, width: float, rgb):
         add_line_geom(scn, pts[k], pts[k + 1], width, [rgb[0], rgb[1], rgb[2], alpha])
 
 
+def project_world_to_pixel(model, cam: mujoco.MjvCamera, pt_world: np.ndarray, width: int = 1920, height: int = 1080):
+    """Exact pinhole camera projection of a 3D world point onto MuJoCo offscreen pixels (u, v)."""
+    az = math.radians(cam.azimuth)
+    el = math.radians(cam.elevation)
+    # Forward view direction from camera toward lookat
+    forward = np.array([
+        math.cos(el) * math.cos(az),
+        math.cos(el) * math.sin(az),
+        math.sin(el),
+    ])
+    cam_pos = cam.lookat - cam.distance * forward
+    up_world = np.array([0.0, 0.0, 1.0])
+    right = np.cross(forward, up_world)
+    right /= np.linalg.norm(right)
+    up = np.cross(right, forward)
+
+    rel = pt_world - cam_pos
+    zc = float(np.dot(rel, forward))
+    xc = float(np.dot(rel, right))
+    yc = float(np.dot(rel, up))
+
+    fovy_rad = math.radians(float(model.vis.global_.fovy))
+    fy = 0.5 * height / math.tan(0.5 * fovy_rad)
+    fx = fy
+    u = 0.5 * width + fx * (xc / zc)
+    v = 0.5 * height - fy * (yc / zc)
+    return (u, v)
+
+
+def geom_px(model, data, cam, geom_name: str, offset_world=(0.0, 0.0, 0.0)):
+    gid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, geom_name)
+    pt = data.geom_xpos[gid] + np.array(offset_world, dtype=float)
+    return project_world_to_pixel(model, cam, pt)
+
+
 # -----------------------------
-# Scene 1: Single 4.5 kg UAV Close-Up + S-Curve & 10 m/s Gust Demo
+# 1-to-1 Annotated Hardware Blueprint Generator (Exact 3D->2D Bullseye Callouts!)
+# -----------------------------
+def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
+    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "uav0_free")
+    q_adr = model.jnt_qposadr[j_id]
+    data.qpos[q_adr:q_adr + 3] = np.array([-10.0, 10.0, 0.85])
+    data.qpos[q_adr + 3:q_adr + 7] = np.array([1.0, 0.0, 0.0, 0.0])
+    jp = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "uav0_gimbal_pitch_jnt")
+    data.qpos[model.jnt_qposadr[jp]] = 0.22
+    spin_propellers(model, data, 1, 0.30)
+    mujoco.mj_forward(model, data)
+
+    r_hd = mujoco.Renderer(model, height=1080, width=1920)
+
+    # View 1: Front-Starboard 3/4 View (+X front, -Y right side)
+    cam_front = mujoco.MjvCamera()
+    cam_front.lookat[:] = [-10.0, 10.0, 0.82]
+    cam_front.distance = 1.18
+    cam_front.elevation = -20.0
+    cam_front.azimuth = -142.0
+    r_hd.update_scene(data, camera=cam_front)
+    img_front = r_hd.render()
+    Image.fromarray(img_front).save(out_dir / "mujoco_uav_closeup.png")
+
+    # View 2: Rear-Port 3/4 View (-X rear, +Y left side)
+    cam_rear = mujoco.MjvCamera()
+    cam_rear.lookat[:] = [-10.0, 10.0, 0.82]
+    cam_rear.distance = 1.18
+    cam_rear.elevation = -24.0
+    cam_rear.azimuth = 38.0
+    r_hd.update_scene(data, camera=cam_rear)
+    img_rear = r_hd.render()
+    r_hd.close()
+
+    plt.rcParams.update({"font.family": "DejaVu Sans"})
+    fig, axes = plt.subplots(1, 2, figsize=(15.4, 6.4), dpi=300)
+    fig.subplots_adjust(left=0.012, right=0.988, top=0.86, bottom=0.03, wspace=0.035)
+    fig.suptitle(
+        "1-to-1 Hardware Correspondence: Industrial 4.5 kg / 650 mm Carbon X4 Hill-Fire UAV in MuJoCo 4.0 (Report Table 2)",
+        fontsize=12.6, fontweight="bold", color="#1a252f", y=0.96
+    )
+
+    def annotate_pt(ax, text, xy, xytext, color="#1a252f", bg="#ffffff"):
+        ax.annotate(
+            text, xy=xy, xytext=xytext,
+            fontsize=7.6, fontweight="bold", color=color, ha="center", va="center",
+            bbox=dict(boxstyle="round,pad=0.28", facecolor=bg, edgecolor=color, lw=1.25, alpha=0.95),
+            arrowprops=dict(arrowstyle="-|>,head_width=0.28,head_length=0.48", color=color, lw=1.6),
+            zorder=10
+        )
+
+    # Panel (a): Front-3/4 View with EXACT projected 3D->2D callout anchors
+    ax0 = axes[0]
+    ax0.imshow(img_front)
+    ax0.set_title("(a) Front-3/4 View: Avionics, Dual EO/LWIR Gimbal, RTK-GNSS & ADS-B", fontsize=10.0, fontweight="bold", pad=6)
+    ax0.axis("off")
+
+    annotate_pt(ax0, "ADS-B In Receiver\n(1090 MHz Stub)", geom_px(model, data, cam_front, "uav0_adsb_rx", (0, 0, 0.03)), (410, 125), "#b03a2e", "#fdedec")
+    annotate_pt(ax0, "Pixhawk / PX4 Cube\n(9-DOF IMU + Baro)", geom_px(model, data, cam_front, "uav0_px4_cube"), (860, 125), "#6c3483", "#f5eef8")
+    annotate_pt(ax0, "RTK-GNSS Mast\n(Dual-Band Dome)", geom_px(model, data, cam_front, "uav0_rtk_dome"), (1380, 125), "#1b4f72", "#eaf2f8")
+    annotate_pt(ax0, "BLDC Motor + Tapered\nCarbon Propeller", geom_px(model, data, cam_front, "uav0_motor_rl"), (1590, 325), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax0, "Arm-Mounted 40A ESC\n(Aluminum Heatsink)", geom_px(model, data, cam_front, "uav0_esc_rl"), (1590, 565), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax0, "4G/5G Cellular Module\n& Paddle Antenna", geom_px(model, data, cam_front, "uav0_cellular_mod"), (330, 415), "#1f618d", "#ebf5fb")
+    annotate_pt(ax0, "2-Axis Stabilized Gimbal\n(EO Zoom + LWIR Thermal)", geom_px(model, data, cam_front, "uav0_cam_body"), (420, 920), "#b9770e", "#fef9e7")
+    annotate_pt(ax0, "Fireproof 6S 16Ah LiPo\n(Hard-Shell + Straps)", geom_px(model, data, cam_front, "uav0_batt"), (1010, 930), "#ba4a00", "#fef5e7")
+    annotate_pt(ax0, "Laser Altimeter Beam\n(MuJoCo <rangefinder>)", geom_px(model, data, cam_front, "uav0_lidar_pod", (0, 0, -0.18)), (1530, 860), "#117a65", "#e8f8f5")
+
+    # Panel (b): Rear-3/4 View with EXACT projected 3D->2D callout anchors
+    ax1 = axes[1]
+    ax1.imshow(img_rear)
+    ax1.set_title("(b) Rear-3/4 View: Jetson Orin Nano, Ad-Hoc Mesh MIMO & 4-Motor Sites", fontsize=10.0, fontweight="bold", pad=6)
+    ax1.axis("off")
+
+    annotate_pt(ax1, "RTK-GNSS Mast\n(EKF Positioning)", geom_px(model, data, cam_rear, "uav0_rtk_dome"), (470, 125), "#1b4f72", "#eaf2f8")
+    annotate_pt(ax1, "NVIDIA Jetson Orin Nano\n(Finned Heatsink + Fan)", geom_px(model, data, cam_rear, "uav0_jetson_heatsink"), (990, 125), "#1e8449", "#eafaf1")
+    annotate_pt(ax1, "Ad-Hoc Mesh Radio\n(Dual MIMO Antennas)", geom_px(model, data, cam_rear, "uav0_mesh_radio", (-0.03, 0, 0.04)), (1510, 175), "#b7950b", "#fef9e7")
+    annotate_pt(ax1, "4x Individual Motor\nThrust Sites (0–24 N)", geom_px(model, data, cam_rear, "uav0_motor_fr"), (1590, 520), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "Central PDB & 650 mm\nWoven Carbon Frame", geom_px(model, data, cam_rear, "uav0_pdb"), (350, 480), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "Fireproof 6S 16Ah LiPo\n+ XT90 Power Port", geom_px(model, data, cam_rear, "uav0_batt"), (430, 880), "#ba4a00", "#fef5e7")
+    annotate_pt(ax1, "Reinforced Carbon\nT-Skid Landing Gear", project_world_to_pixel(model, cam_rear, data.geom_xpos[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "uav0_col")] + np.array([0.05, -0.13, -0.10])), (1470, 885), "#2c3e50", "#f4f6f7")
+
+    fig.savefig(out_dir / "mujoco_uav_annotated_blueprint.png", dpi=300)
+    plt.close(fig)
+
+
+# -----------------------------
+# Scene 1: Single 4.5 kg UAV Physics Validation
 # -----------------------------
 def run_scene1_single_uav(base_dir: Path, out_dir: Path):
     model = mujoco.MjModel.from_xml_path(str(base_dir / "models" / "uav_single_scene.xml"))
     data = mujoco.MjData(model)
-    ctrl = CascadedPIDController(0, kp_xy=3.4, kd_xy=3.1, ki_xy=0.8)
-    dt = model.opt.timestep
-    body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "uav_0")
 
-    # --- 1) Render 1920x1080 Hero Close-Up on Clean Open Blue Checkerboard (far from pillars) ---
-    j_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_JOINT, "uav0_free")
-    q_adr = model.jnt_qposadr[j_id]
-    data.qpos[q_adr:q_adr + 3] = np.array([-8.0, 8.0, 0.78])
-    data.qpos[q_adr + 3:q_adr + 7] = np.array([0.995, 0.03, 0.07, -0.06])
-    data.qpos[q_adr + 3:q_adr + 7] /= np.linalg.norm(data.qpos[q_adr + 3:q_adr + 7])
-    spin_propellers(model, data, 1, 0.42)
-    mujoco.mj_forward(model, data)
+    # 1) Render 1080p Hero Close-Up + Annotated 1-to-1 Hardware Blueprint
+    render_hero_and_annotated_blueprint(model, data, out_dir)
 
-    r_hero = mujoco.Renderer(model, height=1080, width=1920)
-    cam_hero = mujoco.MjvCamera()
-    cam_hero.lookat[:] = [-8.0, 8.0, 0.56]
-    cam_hero.distance = 1.62
-    cam_hero.elevation = -20.0
-    cam_hero.azimuth = -38.0
-    r_hero.update_scene(data, camera=cam_hero)
-    hero_img = r_hero.render()
-    Image.fromarray(hero_img).save(out_dir / "mujoco_uav_closeup.png")
-    r_hero.close()
-
-    # --- 2) Full 14-second Physics Simulation: Takeoff -> S-Curve Obstacle Avoidance -> 10 m/s Gust Hover ---
+    # 2) Full 14s Physics Simulation: Takeoff -> S-Curve Avoidance -> 10 m/s Gust Hover
     mujoco.mj_resetData(model, data)
     mujoco.mj_forward(model, data)
+
+    ctrl = CascadedPIDController(0, arm_xy=0.23, kp_xy=3.4, kd_xy=3.1, ki_xy=0.8)
+    dt = model.opt.timestep
+    body_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "uav_0")
 
     total_t = 14.0
     steps = int(total_t / dt)
@@ -236,6 +348,7 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
 
     err_scurve = []
     gust_drifts = []
+    lidar_errs = []
     peak_tilt = 0.0
 
     for k in range(steps):
@@ -244,45 +357,43 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
         roll, pitch, _ = quat_to_euler_zyx(quat)
         peak_tilt = max(peak_tilt, abs(math.degrees(roll)), abs(math.degrees(pitch)))
 
-        # Reference trajectory:
-        # 0..2s: climb from (-1.2, 0) to z=1.15m
-        # 2..9s: smooth S-curve weaving between obs_1(0.8,-0.65) and obs_2(3.1,0.75) to beacon(4.6, 0.0)
-        # 9..14s: hover over fire beacon (4.6, 0.0, 1.15) while hit by 10 m/s crosswind gust (t in [10, 13]s)
         if t < 2.0:
             s = t / 2.0
             s_sm = 3 * s * s - 2 * s * s * s
-            p_des = np.array([-1.2, 0.0, 0.16 + 0.99 * s_sm])
-            v_des = np.array([0.0, 0.0, 0.99 * (6 * s - 6 * s * s) / 2.0])
+            p_des = np.array([-1.2, 0.0, 0.18 + 0.97 * s_sm])
+            v_des = np.array([0.0, 0.0, 0.97 * (6 * s - 6 * s * s) / 2.0])
         elif t < 9.0:
             u = (t - 2.0) / 7.0
             u_sm = 3 * u * u - 2 * u * u * u
             du_dt = (6 * u - 6 * u * u) / 7.0
-            x_d = -1.2 + 5.8 * u_sm
-            y_d = 1.15 * math.sin(2.0 * math.pi * u_sm)
-            z_d = 1.15
-            vx_d = 5.8 * du_dt
-            vy_d = 1.15 * 2.0 * math.pi * math.cos(2.0 * math.pi * u_sm) * du_dt
-            p_des = np.array([x_d, y_d, z_d])
-            v_des = np.array([vx_d, vy_d, 0.0])
+            p_des = np.array([-1.2 + 5.8 * u_sm, 1.15 * math.sin(2.0 * math.pi * u_sm), 1.15])
+            v_des = np.array([5.8 * du_dt, 1.15 * 2.0 * math.pi * math.cos(2.0 * math.pi * u_sm) * du_dt, 0.0])
             err_scurve.append(float(np.linalg.norm(pos - p_des)))
         else:
             p_des = np.array([4.6, 0.0, 1.15])
             v_des = np.zeros(3)
 
-        # Apply true physical 10 m/s crosswind gust force during t in [10.0, 13.0]s
+        # True 10 m/s crosswind gust during t in [10.0, 13.0]s
         data.xfrc_applied[:] = 0.0
         if 10.0 <= t <= 13.0:
             env = min(1.0, (t - 10.0) / 0.4, (13.0 - t) / 0.4)
             v_wind = np.array([0.0, 10.0 * env + 0.6 * math.sin(4.0 * t), 0.0])
             v_rel = v_wind - vel
-            f_wind = 0.075 * float(np.linalg.norm(v_rel)) * v_rel
-            data.xfrc_applied[body_id, :3] = f_wind
+            data.xfrc_applied[body_id, :3] = 0.075 * float(np.linalg.norm(v_rel)) * v_rel
             gust_drifts.append(float(np.linalg.norm(pos[:2] - p_des[:2])))
 
-        u_act, _ = ctrl.compute_wrench(pos, vel, quat, omega, p_des, v_des, yaw_des=0.0, dt=dt)
-        data.ctrl[0:4] = u_act
+        # 6 controls: [T_fl, T_fr, T_rl, T_rr, gimbal_roll, gimbal_pitch]
+        ctrl_vec = ctrl.compute_controls(pos, vel, quat, omega, p_des, v_des,
+                                         yaw_des=0.0, gimbal_pitch_target=0.35, dt=dt)
+        data.ctrl[0:6] = ctrl_vec
         mujoco.mj_step(model, data)
         spin_propellers(model, data, 1, t)
+
+        # Verify real MuJoCo Laser Altimeter <rangefinder> reading during hover
+        if 9.5 <= t <= 13.5:
+            rng_m = read_laser_altimeter(model, data, 0)
+            if rng_m > 0:
+                lidar_errs.append(abs(rng_m - (pos[2] - 0.022)))
 
         if k % 8 == 0:
             trail.append(pos.copy())
@@ -291,17 +402,14 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
 
         if k % render_every == 0:
             cam_vid.lookat[:] = [0.65 * pos[0] + 0.35 * 1.7, 0.4 * pos[1], 0.85]
-            cam_vid.distance = 4.6 if t < 9.5 else 2.5
-            cam_vid.elevation = -34.0 if t < 9.5 else -20.0
+            cam_vid.distance = 4.6 if t < 9.5 else 2.25
+            cam_vid.elevation = -34.0 if t < 9.5 else -19.0
             cam_vid.azimuth = 115.0 + 1.8 * t
             r_vid.update_scene(data, camera=cam_vid)
             draw_trail_in_scene(r_vid.scene, trail, 0.018, (0.35, 0.85, 1.0))
-            frame = r_vid.render()
-            frames.append(frame)
+            frames.append(r_vid.render())
 
-            # Save showcase snapshots
             if snap_scurve is None and t >= 8.2:
-                # Top-oblique overview of completed S-curve
                 cam_top = mujoco.MjvCamera()
                 cam_top.lookat[:] = [1.8, 0.0, 0.4]
                 cam_top.distance = 7.4
@@ -313,10 +421,10 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
 
             if snap_gust is None and t >= 11.4:
                 cam_g = mujoco.MjvCamera()
-                cam_g.lookat[:] = [pos[0], pos[1], 0.72]
-                cam_g.distance = 2.05
-                cam_g.elevation = -21.0
-                cam_g.azimuth = -38.0
+                cam_g.lookat[:] = [pos[0], pos[1], 0.88]
+                cam_g.distance = 1.78
+                cam_g.elevation = -18.0
+                cam_g.azimuth = -142.0   # Clean unobstructed view showing tilted drone + stabilized EO/LWIR gimbal!
                 r_vid.update_scene(data, camera=cam_g)
                 draw_trail_in_scene(r_vid.scene, trail[-45:], 0.014, (0.38, 0.88, 1.0))
                 snap_gust = r_vid.render()
@@ -325,16 +433,15 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
     imageio.mimsave(out_dir / "mujoco_single_demo.mp4", frames, fps=fps, codec="libx264",
                     output_params=["-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "faststart"])
 
-    # Compose 1x2 Single-UAV Showcase Panel
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.6), dpi=300)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.86, bottom=0.02, wspace=0.03)
-    fig.suptitle("MuJoCo 6-DOF Physics Validation: 4.5 kg Carbon UAV Obstacle Avoidance & 10 m/s Gust Rejection",
+    fig.suptitle("MuJoCo 4.0 Full 6-DOF Validation: 4-Motor X4 Actuation, Active Gimbal & 10 m/s Gust Rejection",
                  fontsize=12.0, fontweight="bold", color="#1a252f", y=0.96)
     axes[0].imshow(snap_scurve)
-    axes[0].set_title("(a) Smooth S-Curve Obstacle Avoidance (MuJoCo RK4)", fontsize=9.8, fontweight="bold", pad=5)
+    axes[0].set_title("(a) Smooth S-Curve Obstacle Avoidance (4 Individual Motor Sites)", fontsize=9.8, fontweight="bold", pad=5)
     axes[0].axis("off")
     axes[1].imshow(snap_gust)
-    axes[1].set_title("(b) Close-Up Hover Stabilization Under 10 m/s Crosswind Gust", fontsize=9.8, fontweight="bold", pad=5)
+    axes[1].set_title("(b) 10 m/s Crosswind Hover (Tilted Airframe + Stabilized EO/LWIR Gimbal)", fontsize=9.8, fontweight="bold", pad=5)
     axes[1].axis("off")
     fig.savefig(out_dir / "mujoco_single_showcase.png", dpi=300)
     plt.close(fig)
@@ -343,20 +450,21 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
         "single_uav_scurve_rmse_m": round(float(np.sqrt(np.mean(np.square(err_scurve)))), 3),
         "single_uav_gust_peak_drift_m": round(float(np.max(gust_drifts)), 3),
         "single_uav_peak_tilt_deg": round(peak_tilt, 2),
+        "laser_altimeter_mean_err_m": round(float(np.mean(lidar_errs)), 4) if lidar_errs else None,
     }
 
 
 # -----------------------------
 # Scene 2: 4-UAV Decentralized Swarm Over 3D HK Hillside <hfield>
 # -----------------------------
-FIRE_ORIGIN_MJ = np.array([7.0, 7.5])   # Equivalent to (320, 325) in 1:10 MuJoCo coordinates
+FIRE_ORIGIN_MJ = np.array([7.0, 7.5])
 WIND_RAD_MJ = math.radians(225.0)
 HOME_MJ = np.array([-19.0, -19.0])
 UAV_RGBS = [
-    (0.15, 0.55, 0.90),  # Blue
-    (1.00, 0.55, 0.12),  # Orange
-    (0.18, 0.80, 0.30),  # Green
-    (0.70, 0.42, 0.95),  # Purple
+    (0.15, 0.55, 0.90),
+    (1.00, 0.55, 0.12),
+    (0.18, 0.80, 0.30),
+    (0.70, 0.42, 0.95),
 ]
 
 
@@ -373,11 +481,9 @@ def fire_ellipse_mj(t: float):
 
 
 def draw_hillside_fire_and_fovs(scn, t: float, uav_positions, states, trails):
-    """Draw dynamic 3D hillside fire ring, glowing embers, FOV ground rings & glowing 3D flight trails."""
     center, a, b = fire_ellipse_mj(t)
     ct, st = math.cos(WIND_RAD_MJ), math.sin(WIND_RAD_MJ)
 
-    # 1) Draped glowing fire rings (outer orange, mid red-orange, inner bright yellow core)
     for scale_r, width, rgba in [
         (1.00, 0.22, [0.95, 0.22, 0.05, 0.95]),
         (0.70, 0.24, [1.00, 0.48, 0.06, 0.92]),
@@ -396,7 +502,6 @@ def draw_hillside_fire_and_fovs(scn, t: float, uav_positions, states, trails):
         for k in range(n_seg):
             add_line_geom(scn, pts[k], pts[k + 1], width, rgba)
 
-    # Rising translucent smoke puffs drifting downwind
     for idx_s in range(6):
         age = (t * 0.65 + idx_s * 0.55) % 3.3
         sx = center[0] + 0.9 * age * math.cos(WIND_RAD_MJ) + 0.35 * math.sin(idx_s * 2.1 + t)
@@ -406,7 +511,6 @@ def draw_hillside_fire_and_fovs(scn, t: float, uav_positions, states, trails):
         alpha = max(0.05, 0.34 - 0.09 * age)
         add_sphere_geom(scn, np.array([sx, sy, sz]), rad, [0.78, 0.78, 0.80, alpha])
 
-    # 2) UAV 3D Flight Trails & Draped Sensor FOV Rings
     for i in range(4):
         draw_trail_in_scene(scn, trails[i], 0.075, UAV_RGBS[i])
         if states[i] in ("PATROL", "TRACK"):
@@ -431,23 +535,19 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
     mujoco.mj_forward(model, data)
 
     dt = model.opt.timestep
-    total_t = 22.0  # Compact 22-second full 3-stage showcase at 30 FPS -> 660 frames
+    total_t = 22.0
     steps = int(total_t / dt)
     fps = 30
     render_every = max(1, int(round((1.0 / fps) / dt)))
 
-    ctrls = [CascadedPIDController(i, kp_xy=2.4, kd_xy=2.6, ki_xy=0.3) for i in range(4)]
+    # Arm offset in scaled swarm model is 0.23 * 1.75 = 0.4025 m
+    ctrls = [CascadedPIDController(i, arm_xy=0.23 * 1.75, kp_xy=2.4, kd_xy=2.6, ki_xy=0.3) for i in range(4)]
 
-    # Stage timing in accelerated 22s 3D showcase:
-    # 0.0 .. 3.5s: Voronoi quadrant patrol -> UAV-3 detects fire at t = 3.5s
-    # 3.5 .. 12.0s: All 4 UAVs converge & orbit expanding 3D fire perimeter ring (APF safe separation)
-    # 12.0 .. 22.0s: UAV-2 hits 30% SoC -> tangent fire-avoiding RTH descent to valley swap pad (-19,-19),
-    #                while UAV-1,3,4 self-heal smoothly from 90 deg to 120 deg!
     t_detect = 3.5
     t_rth = 12.0
-    standoff = 3.4          # 3.4 m in 1:10 scale (~34 m full-scale)
-    d_safe_mj = 2.5         # 2.5 m hard inter-UAV separation (~25 m full-scale)
-    agl_mj = 4.6            # 4.6 m AGL above hillside surface
+    standoff = 3.4
+    d_safe_mj = 2.5
+    agl_mj = 4.6
 
     patrol_targets = [
         np.array([-8.0, -7.0]),
@@ -470,10 +570,7 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
 
     for k in range(steps):
         t = k * dt
-        positions = []
-        vels = []
-        quats = []
-        omegas = []
+        positions, vels, quats, omegas = [], [], [], []
         for i in range(4):
             p, v, q, w = get_uav_state(model, data, i)
             positions.append(p)
@@ -481,7 +578,6 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
             quats.append(q)
             omegas.append(w)
 
-        # Determine states
         states = ["PATROL"] * 4 if t < t_detect else ["TRACK"] * 4
         if t >= t_rth:
             d_home_2 = float(np.linalg.norm(positions[1][:2] - HOME_MJ))
@@ -490,7 +586,6 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
         center, a, b = fire_ellipse_mj(t)
         ct, st = math.cos(WIND_RAD_MJ), math.sin(WIND_RAD_MJ)
 
-        # Dynamic cyclic azimuth phase allocation for active tracking UAVs
         tracking_ids = [i for i in range(4) if states[i] == "TRACK"]
         target_phis = {}
         if len(tracking_ids) > 0:
@@ -516,7 +611,6 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
             for idx, u in enumerate(az_sorted):
                 target_phis[u] = slots[(idx + best_sh) % n_act]
 
-        # Compute setpoints + Tanner APF repulsion -> 6-DOF Cascaded PID Wrench
         for i in range(4):
             pxy = positions[i][:2]
             if states[i] == "PATROL":
@@ -529,7 +623,6 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
                 txy = np.array([center[0] + ct * lx - st * ly, center[1] + st * lx + ct * ly])
                 z_des = float(eval_hillside_z(pxy[0], pxy[1])) + agl_mj
             elif states[i] == "RTH":
-                # Tangent detour around fire if straight path crosses fire center
                 to_h = HOME_MJ - pxy
                 dh = float(np.linalg.norm(to_h))
                 u_dir = to_h / max(dh, 1e-6)
@@ -542,16 +635,14 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
                     txy = pxy + 4.5 * (0.8 * t_hat + 0.35 * r_hat)
                 else:
                     txy = HOME_MJ.copy()
-                # Smoothly descend as UAV-2 approaches valley swap pad
                 hb_z = float(eval_hillside_z(HOME_MJ[0], HOME_MJ[1]))
                 z_gnd = float(eval_hillside_z(pxy[0], pxy[1]))
                 alt_frac = float(np.clip((dh - 1.5) / 10.0, 0.0, 1.0))
-                z_des = z_gnd + 0.65 + (agl_mj - 0.65) * alt_frac if dh > 2.2 else hb_z + 0.65
-            else:  # SWAP on pad
+                z_des = z_gnd + 0.68 + (agl_mj - 0.68) * alt_frac if dh > 2.2 else hb_z + 0.68
+            else:
                 txy = HOME_MJ.copy()
-                z_des = float(eval_hillside_z(HOME_MJ[0], HOME_MJ[1])) + 0.62
+                z_des = float(eval_hillside_z(HOME_MJ[0], HOME_MJ[1])) + 0.65
 
-            # Tanner APF inter-UAV repulsion applied as smooth position-setpoint offset
             rep_xy = np.zeros(2)
             for j in range(4):
                 if j == i or states[j] == "SWAP":
@@ -561,23 +652,22 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
                 if 1e-3 < d < 5.5:
                     rep_xy += 2.8 * (5.5 - d) * (diff / d)
 
-            # Speed-capped lookahead target so drone accelerates smoothly
             err_xy = (txy + rep_xy) - pxy
             ed = float(np.linalg.norm(err_xy))
             step_xy = pxy + (err_xy / ed) * min(ed, 3.8) if ed > 1e-6 else pxy
-            p_des = np.array([step_xy[0], step_xy[1], z_des])
-            v_des = np.zeros(3)
 
-            u_act, _ = ctrls[i].compute_wrench(
+            # Point yaw toward fire center when tracking so EO/LWIR gimbal faces the flame!
+            yaw_d = math.atan2(center[1] - pxy[1], center[0] - pxy[0]) if states[i] == "TRACK" else 0.0
+            ctrl_vec = ctrls[i].compute_controls(
                 positions[i], vels[i], quats[i], omegas[i],
-                p_des, v_des, yaw_des=0.0, dt=dt, max_a_xy=3.8
+                np.array([step_xy[0], step_xy[1], z_des]), np.zeros(3),
+                yaw_des=yaw_d, gimbal_pitch_target=0.55, dt=dt, max_a_xy=3.8
             )
-            data.ctrl[4 * i:4 * i + 4] = u_act
+            data.ctrl[6 * i:6 * i + 6] = ctrl_vec
 
         mujoco.mj_step(model, data)
         spin_propellers(model, data, 4, t)
 
-        # Record min inter-UAV distance
         for i in range(4):
             if states[i] == "SWAP":
                 continue
@@ -595,7 +685,6 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
                     trails[i].pop(0)
 
         if k % render_every == 0:
-            # Smooth cinematic orbiting hillside camera
             cam.lookat[:] = [1.5, 1.5, 4.0]
             cam.distance = 37.0 - 0.32 * t
             cam.elevation = -34.0
@@ -638,23 +727,22 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
     imageio.mimsave(out_dir / "mujoco_swarm_demo.mp4", frames, fps=fps, codec="libx264",
                     output_params=["-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "faststart"])
 
-    # Compose 2x2 HD MuJoCo Showcase Panel (Hero Close-Up + 3 Hillside Stages)
     hero_img = np.asarray(Image.open(out_dir / "mujoco_uav_closeup.png"))
     fig, axes = plt.subplots(2, 2, figsize=(13.6, 8.2), dpi=300)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.91, bottom=0.015, wspace=0.03, hspace=0.10)
     fig.suptitle(
-        "MuJoCo 4.0 Full 6-DOF Physics Simulation: 4.5 kg Carbon UAV Model & 4-UAV Hong Kong Hillside Fire Swarm",
+        "MuJoCo 4.0 Full 6-DOF Physics Simulation: Table-2 Industrial UAV & 4-UAV Hong Kong Hillside Swarm",
         fontsize=12.4, fontweight="bold", color="#1a252f", y=0.968
     )
     panels = [
-        (axes[0, 0], hero_img, "(a) Custom 4.5 kg Carbon X4 UAV (EO/LWIR Gimbal + RTK + Fireproof LiPo)"),
+        (axes[0, 0], hero_img, "(a) 1-to-1 Industrial 4.5 kg UAV (PX4, Jetson, 2-Axis EO/LWIR, RTK, Mesh, ADS-B)"),
         (axes[0, 1], snap_patrol, "(b) Stage 1→2: 4-UAV Hillside Patrol & Early Ignition Summon (t = 3.6 s)"),
-        (axes[1, 0], snap_ring4, "(c) Stage 2: 4-UAV APF Fire Perimeter Ring with Glowing Trails (t = 10.5 s)"),
+        (axes[1, 0], snap_ring4, "(c) Stage 2: 4-UAV APF Fire Perimeter Ring with Stabilized Gimbals (t = 10.5 s)"),
         (axes[1, 1], snap_rth3, "(d) Stage 3: UAV-2 Tangent RTH Descent & 3-UAV Self-Healing (t = 18.2 s)"),
     ]
     for ax, img, title in panels:
         ax.imshow(img)
-        ax.set_title(title, fontsize=9.4, fontweight="bold", pad=5)
+        ax.set_title(title, fontsize=9.2, fontweight="bold", pad=5)
         ax.axis("off")
 
     fig.savefig(out_dir / "mujoco_swarm_showcase.png", dpi=300)
@@ -681,7 +769,7 @@ def main():
     with open(out_dir / "mujoco_metrics.json", "w", encoding="utf-8") as f:
         json.dump(metrics, f, indent=2)
 
-    print("=== MuJoCo Full 6-DOF Simulations Completed ===")
+    print("=== Upgraded 1-to-1 MuJoCo Full 6-DOF Simulations Completed ===")
     print(json.dumps(metrics, indent=2))
 
 
