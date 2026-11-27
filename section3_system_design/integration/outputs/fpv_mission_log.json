@@ -1,0 +1,21 @@
+{
+  "video_path": "/Users/zhou/\u7a0b\u5e8f\u5458\u7684\u4fee\u517b/ROSE/ROSE5770/Hill-Fire-Detection-Model/section3_system_design/integration/outputs/fpv_end_to_end_demo.mp4",
+  "storyboard_path": "/Users/zhou/\u7a0b\u5e8f\u5458\u7684\u4fee\u517b/ROSE/ROSE5770/Hill-Fire-Detection-Model/section3_system_design/integration/outputs/fpv_storyboard_keyframes.png",
+  "onnx_model_used": "v8n_aug.onnx",
+  "total_frames": 543,
+  "fps": 30,
+  "duration_s": 18.1,
+  "onnx_mean_ms": 5.36,
+  "onnx_p95_ms": 6.32,
+  "onnx_mean_fps": 186.7,
+  "fire_confirmed": true,
+  "confirm_time_s": 3.78,
+  "confirm_frame": 108,
+  "ray_dem_wgs84": [
+    22.4149166,
+    114.1270898,
+    255.14
+  ],
+  "ray_dem_error_m": 1.45,
+  "post_confirm_live_detection_rate_pct": 91.7
+}

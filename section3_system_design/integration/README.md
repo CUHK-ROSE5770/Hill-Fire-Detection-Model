@@ -34,6 +34,9 @@ cd section3_system_design/integration
 
 # Run all 6 automated contract, geolocation, closed-loop, and live ONNX tests
 ../mujoco_sim/.venv/bin/python -m unittest test_integration.py -v
+
+# Render 720p 30 FPS closed-loop First-Person View (FPV) gimbal mission video + storyboard
+../mujoco_sim/.venv/bin/python render_fpv_mission.py
 ```
 
 ## Verified End-to-End Metrics (`outputs/integration_metrics.json`)
@@ -53,3 +56,5 @@ cd section3_system_design/integration
 - `integration_metrics.json` — Machine-readable verified metrics from the full run.
 - `fire_alert.geojson` — Standard RFC 7946 GeoJSON (Hong Kong Tai Mo Shan WGS-84) ready for GIS / GCS map ingestion.
 - `section4_observations_replay.jsonl` — Exact Section 4 `infer.py` JSONL observation stream round-trip.
+- `fpv_end_to_end_demo.mp4` — 1280×720 @ 30 FPS closed-loop FPV EO/LWIR gimbal video driven live by Section 4 `v8n_aug.onnx` (mean 5.36 ms / 186.7 FPS, 91.7% post-confirm live detection rate), Ironbow LWIR PiP, `ConfirmationGate`, Section 3 Ray–DEM HK WGS-84 lock, autonomous fire intercept & wind-prioritized orbit.
+- `fpv_storyboard_keyframes.png` & `fpv_mission_log.json` — 4-stage keyframe storyboard sheet and verified frame-by-frame telemetry log.
