@@ -490,11 +490,11 @@ def build_docx():
 
     add_rich_paragraph(doc, [
         ("3. MuJoCo 6-DOF Rigid-Body Physics (mujoco_sim/, Todorov et al., 2012, Figure 3.6): ", {"bold": True}),
-        "At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (",
+        "At 200 Hz RK4 using 42 custom CAD .obj component meshes, four individual motor actuators, and active gimbals, single-UAV tests verified S-curve avoidance (",
         ("0.322 m", {"bold": True}), " RMSE) and 10 m/s gust rejection (",
         ("0.193 m", {"bold": True}), " drift, ", ("14.89°", {"bold": True}),
         " peak tilt), while the 4-UAV 3D <hfield> swarm confirmed collision-free tracking and RTH self-healing (",
-        ("42.8 m", {"bold": True}), " eq. min separation; ", ("0 collisions", {"bold": True}), ")."
+        ("42.5 m", {"bold": True}), " eq. min separation; ", ("0 collisions", {"bold": True}), ")."
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
 
     add_rich_paragraph(doc, [
@@ -563,7 +563,7 @@ def build_docx():
                 "MuJoCo 6-DOF Physics (mujoco_sim/)",
                 "10 m/s gust + 4-UAV <hfield>",
                 [("0.193 m drift; 0 coll.", {"bold": True})],
-                ["S-curve ", ("0.322 m", {"bold": True}), "; sep ", ("42.8 m", {"bold": True}), " eq.; LiDAR ", ("0.04 m", {"bold": True})]
+                ["S-curve ", ("0.322 m", {"bold": True}), "; sep ", ("42.5 m", {"bold": True}), " eq.; LiDAR ", ("0.04 m", {"bold": True})]
             ],
             [
                 "Section 4 ↔ 3 Integration (integration/)",

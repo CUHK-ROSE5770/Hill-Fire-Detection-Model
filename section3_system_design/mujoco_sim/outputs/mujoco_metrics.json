@@ -3,8 +3,8 @@
   "single_uav_gust_peak_drift_m": 0.193,
   "single_uav_peak_tilt_deg": 14.89,
   "laser_altimeter_mean_err_m": 0.0396,
-  "swarm_min_inter_uav_dist_mj_m": 4.28,
-  "swarm_min_inter_uav_dist_fullscale_m": 42.8,
+  "swarm_min_inter_uav_dist_mj_m": 4.25,
+  "swarm_min_inter_uav_dist_fullscale_m": 42.5,
   "swarm_threshold_mj_m": 2.5,
   "swarm_collisions": 0
 }

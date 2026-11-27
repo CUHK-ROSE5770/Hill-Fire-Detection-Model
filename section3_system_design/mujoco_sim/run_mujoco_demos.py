@@ -245,21 +245,21 @@ def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
 
     r_hd = mujoco.Renderer(model, height=1080, width=1920)
 
-    # View 1: Front-Starboard 3/4 View (+X front, -Y right side)
+    # View 1: Tighter Front-Starboard 3/4 Studio Hero View (+X front, -Y right side)
     cam_front = mujoco.MjvCamera()
-    cam_front.lookat[:] = [-10.0, 10.0, 0.82]
-    cam_front.distance = 1.18
-    cam_front.elevation = -20.0
+    cam_front.lookat[:] = [-10.0, 10.0, 0.83]
+    cam_front.distance = 0.94
+    cam_front.elevation = -19.0
     cam_front.azimuth = -142.0
     r_hd.update_scene(data, camera=cam_front)
     img_front = r_hd.render()
     Image.fromarray(img_front).save(out_dir / "mujoco_uav_closeup.png")
 
-    # View 2: Rear-Port 3/4 View (-X rear, +Y left side)
+    # View 2: Tighter Rear-Port 3/4 Studio View (-X rear, +Y left side)
     cam_rear = mujoco.MjvCamera()
-    cam_rear.lookat[:] = [-10.0, 10.0, 0.82]
-    cam_rear.distance = 1.18
-    cam_rear.elevation = -24.0
+    cam_rear.lookat[:] = [-10.0, 10.0, 0.83]
+    cam_rear.distance = 0.94
+    cam_rear.elevation = -23.0
     cam_rear.azimuth = 38.0
     r_hd.update_scene(data, camera=cam_rear)
     img_rear = r_hd.render()
@@ -269,8 +269,8 @@ def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
     fig, axes = plt.subplots(1, 2, figsize=(15.4, 6.4), dpi=300)
     fig.subplots_adjust(left=0.012, right=0.988, top=0.86, bottom=0.03, wspace=0.035)
     fig.suptitle(
-        "1-to-1 Hardware Correspondence: Industrial 4.5 kg / 650 mm Carbon X4 Hill-Fire UAV in MuJoCo 4.0 (Report Table 2)",
-        fontsize=12.6, fontweight="bold", color="#1a252f", y=0.96
+        "1-to-1 Hardware Correspondence: Industrial 4.50 kg / 650 mm Carbon X4 Hill-Fire UAV in MuJoCo 3.17 (Table 3.1)",
+        fontsize=12.4, fontweight="bold", color="#1a252f", y=0.96
     )
 
     def annotate_pt(ax, text, xy, xytext, color="#1a252f", bg="#ffffff"):
@@ -288,15 +288,15 @@ def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
     ax0.set_title("(a) Front-3/4 View: Avionics, Dual EO/LWIR Gimbal, RTK-GNSS & ADS-B", fontsize=10.0, fontweight="bold", pad=6)
     ax0.axis("off")
 
-    annotate_pt(ax0, "ADS-B In Receiver\n(1090 MHz Stub)", geom_px(model, data, cam_front, "uav0_adsb_rx", (0, 0, 0.03)), (410, 125), "#b03a2e", "#fdedec")
-    annotate_pt(ax0, "Pixhawk / PX4 Cube\n(9-DOF IMU + Baro)", geom_px(model, data, cam_front, "uav0_px4_cube"), (860, 125), "#6c3483", "#f5eef8")
-    annotate_pt(ax0, "RTK-GNSS Mast\n(Dual-Band Dome)", geom_px(model, data, cam_front, "uav0_rtk_dome"), (1380, 125), "#1b4f72", "#eaf2f8")
-    annotate_pt(ax0, "BLDC Motor + Tapered\nCarbon Propeller", geom_px(model, data, cam_front, "uav0_motor_rl"), (1590, 325), "#2c3e50", "#f4f6f7")
-    annotate_pt(ax0, "Arm-Mounted 40A ESC\n(Aluminum Heatsink)", geom_px(model, data, cam_front, "uav0_esc_rl"), (1590, 565), "#2c3e50", "#f4f6f7")
-    annotate_pt(ax0, "4G/5G Cellular Module\n& Paddle Antenna", geom_px(model, data, cam_front, "uav0_cellular_mod"), (330, 415), "#1f618d", "#ebf5fb")
-    annotate_pt(ax0, "2-Axis Stabilized Gimbal\n(EO Zoom + LWIR Thermal)", geom_px(model, data, cam_front, "uav0_cam_body"), (420, 920), "#b9770e", "#fef9e7")
-    annotate_pt(ax0, "Fireproof 6S 16Ah LiPo\n(Hard-Shell + Straps)", geom_px(model, data, cam_front, "uav0_batt"), (1010, 930), "#ba4a00", "#fef5e7")
-    annotate_pt(ax0, "Laser Altimeter Beam\n(MuJoCo <rangefinder>)", geom_px(model, data, cam_front, "uav0_lidar_pod", (0, 0, -0.18)), (1530, 860), "#117a65", "#e8f8f5")
+    annotate_pt(ax0, "ADS-B In Receiver\n(1090 MHz Whip)", geom_px(model, data, cam_front, "uav0_adsb_rx", (0, 0, 0.03)), (320, 115), "#b03a2e", "#fdedec")
+    annotate_pt(ax0, "Pixhawk / PX4 Cube\n(9-DOF IMU + Baro)", geom_px(model, data, cam_front, "uav0_px4_cube"), (860, 110), "#6c3483", "#f5eef8")
+    annotate_pt(ax0, "RTK-GNSS Radome\n(Dual-Band Mast)", geom_px(model, data, cam_front, "uav0_rtk_dome"), (1440, 115), "#1b4f72", "#eaf2f8")
+    annotate_pt(ax0, "Vented BLDC Motor +\nTwisted NACA Prop", geom_px(model, data, cam_front, "uav0_motor_rl"), (1640, 320), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax0, "40A FOC ESC +\n7-Fin Al Heatsink", geom_px(model, data, cam_front, "uav0_esc_rl"), (1640, 620), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax0, "4G/5G Modem &\nPaddle Antenna", geom_px(model, data, cam_front, "uav0_cellular_mod", (0, -0.018, 0.042)), (250, 340), "#1f618d", "#ebf5fb")
+    annotate_pt(ax0, "2-Axis Stabilized Gimbal\n(EO Zoom + LWIR Thermal)", geom_px(model, data, cam_front, "uav0_cam_body"), (370, 945), "#b9770e", "#fef9e7")
+    annotate_pt(ax0, "Fireproof 6S 16Ah LiPo\n(Ribbed Case + Straps)", geom_px(model, data, cam_front, "uav0_batt", (0.04, -0.02, -0.01)), (990, 955), "#ba4a00", "#fef5e7")
+    annotate_pt(ax0, "Laser Altimeter Beam\n(MuJoCo <rangefinder>)", geom_px(model, data, cam_front, "uav0_lidar_pod", (0, 0, -0.14)), (1580, 910), "#117a65", "#e8f8f5")
 
     # Panel (b): Rear-3/4 View with EXACT projected 3D->2D callout anchors
     ax1 = axes[1]
@@ -304,13 +304,13 @@ def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
     ax1.set_title("(b) Rear-3/4 View: Jetson Orin Nano, Ad-Hoc Mesh MIMO & 4-Motor Sites", fontsize=10.0, fontweight="bold", pad=6)
     ax1.axis("off")
 
-    annotate_pt(ax1, "RTK-GNSS Mast\n(EKF Positioning)", geom_px(model, data, cam_rear, "uav0_rtk_dome"), (470, 125), "#1b4f72", "#eaf2f8")
-    annotate_pt(ax1, "NVIDIA Jetson Orin Nano\n(Finned Heatsink + Fan)", geom_px(model, data, cam_rear, "uav0_jetson_heatsink"), (990, 125), "#1e8449", "#eafaf1")
-    annotate_pt(ax1, "Ad-Hoc Mesh Radio\n(Dual MIMO Antennas)", geom_px(model, data, cam_rear, "uav0_mesh_radio", (-0.03, 0, 0.04)), (1510, 175), "#b7950b", "#fef9e7")
-    annotate_pt(ax1, "4x Individual Motor\nThrust Sites (0–24 N)", geom_px(model, data, cam_rear, "uav0_motor_fr"), (1590, 520), "#2c3e50", "#f4f6f7")
-    annotate_pt(ax1, "Central PDB & 650 mm\nWoven Carbon Frame", geom_px(model, data, cam_rear, "uav0_pdb"), (350, 480), "#2c3e50", "#f4f6f7")
-    annotate_pt(ax1, "Fireproof 6S 16Ah LiPo\n+ XT90 Power Port", geom_px(model, data, cam_rear, "uav0_batt"), (430, 880), "#ba4a00", "#fef5e7")
-    annotate_pt(ax1, "Reinforced Carbon\nT-Skid Landing Gear", project_world_to_pixel(model, cam_rear, data.geom_xpos[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "uav0_col")] + np.array([0.05, -0.13, -0.10])), (1470, 885), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "RTK-GNSS Radome\n(EKF Positioning)", geom_px(model, data, cam_rear, "uav0_rtk_dome"), (420, 115), "#1b4f72", "#eaf2f8")
+    annotate_pt(ax1, "NVIDIA Jetson Orin Nano\n(11-Fin Heatsink + Fan)", geom_px(model, data, cam_rear, "uav0_jetson_heatsink"), (990, 110), "#1e8449", "#eafaf1")
+    annotate_pt(ax1, "Ad-Hoc Mesh Radio\n(Dual MIMO Dipoles)", geom_px(model, data, cam_rear, "uav0_mesh_radio", (-0.02, 0, 0.04)), (1560, 165), "#b7950b", "#fef9e7")
+    annotate_pt(ax1, "4x Individual Motor\nThrust Sites (0–24 N)", geom_px(model, data, cam_rear, "uav0_motor_fr"), (1640, 560), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "650 mm Chamfered\nCarbon Frame & PDB", geom_px(model, data, cam_rear, "uav0_pdb"), (265, 455), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "Fireproof 6S 16Ah LiPo\n+ XT90 & SoC Gauge", geom_px(model, data, cam_rear, "uav0_batt"), (385, 920), "#ba4a00", "#fef5e7")
+    annotate_pt(ax1, "Carbon T-Skid Gear\n(CNC T-Joints + Feet)", project_world_to_pixel(model, cam_rear, data.geom_xpos[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "uav0_col")] + np.array([0.05, -0.13, -0.10])), (1525, 925), "#2c3e50", "#f4f6f7")
 
     fig.savefig(out_dir / "mujoco_uav_annotated_blueprint.png", dpi=300)
     plt.close(fig)
@@ -421,10 +421,10 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
 
             if snap_gust is None and t >= 11.4:
                 cam_g = mujoco.MjvCamera()
-                cam_g.lookat[:] = [pos[0], pos[1], 0.88]
-                cam_g.distance = 1.78
-                cam_g.elevation = -18.0
-                cam_g.azimuth = -142.0   # Clean unobstructed view showing tilted drone + stabilized EO/LWIR gimbal!
+                cam_g.lookat[:] = [pos[0], pos[1], 0.90]
+                cam_g.distance = 1.48
+                cam_g.elevation = -17.0
+                cam_g.azimuth = -118.0   # Clean unobstructed view showing tilted drone + stabilized EO/LWIR gimbal!
                 r_vid.update_scene(data, camera=cam_g)
                 draw_trail_in_scene(r_vid.scene, trail[-45:], 0.014, (0.38, 0.88, 1.0))
                 snap_gust = r_vid.render()
@@ -435,7 +435,7 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
 
     fig, axes = plt.subplots(1, 2, figsize=(13.2, 4.6), dpi=300)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.86, bottom=0.02, wspace=0.03)
-    fig.suptitle("MuJoCo 4.0 Full 6-DOF Validation: 4-Motor X4 Actuation, Active Gimbal & 10 m/s Gust Rejection",
+    fig.suptitle("MuJoCo 3.17 Full 6-DOF Validation: 4-Motor X4 Actuation, Active Gimbal & 10 m/s Gust Rejection",
                  fontsize=12.0, fontweight="bold", color="#1a252f", y=0.96)
     axes[0].imshow(snap_scurve)
     axes[0].set_title("(a) Smooth S-Curve Obstacle Avoidance (4 Individual Motor Sites)", fontsize=9.8, fontweight="bold", pad=5)
@@ -731,7 +731,7 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
     fig, axes = plt.subplots(2, 2, figsize=(13.6, 8.2), dpi=300)
     fig.subplots_adjust(left=0.01, right=0.99, top=0.91, bottom=0.015, wspace=0.03, hspace=0.10)
     fig.suptitle(
-        "MuJoCo 4.0 Full 6-DOF Physics Simulation: Table-2 Industrial UAV & 4-UAV Hong Kong Hillside Swarm",
+        "MuJoCo 3.17 Full 6-DOF Physics Simulation: Table 3.1 Industrial UAV & 4-UAV Hong Kong Hillside Swarm",
         fontsize=12.4, fontweight="bold", color="#1a252f", y=0.968
     )
     panels = [

@@ -13,7 +13,7 @@ This folder contains the complete Section 3 report manuscript, self-created arch
 | `quadrotor_pid_sim.py` | Nonlinear 6-DOF 4.5 kg quadrotor cascaded PID + ESO wind-gust rejection (10 m/s ridge gust) + self-created PID block diagram | `figure_s2_cascaded_pid_control.png`, `pid_control_metrics.json` |
 | `ray_dem_and_minsnap_eval.py` | 200-viewpoint Ray–DEM vs. flat-ground hillside geolocation accuracy (L5) + 7th-order $C^4$ Minimum-Snap patrol smoothness (L4) | `figure_s3_ray_dem_minsnap.png`, `ray_dem_minsnap_metrics.json` |
 | `swarm_3d_sim.py` | True 3D terrain-following HK hillside visualization with draped 3D fire & translucent FOV cones + rotating 3D PPT animation | `figure_s4_3d_hillside_swarm.png`, `swarm_3d_demo.mp4`, `swarm_3d_demo.gif` |
-| `mujoco_sim/` | **MuJoCo 3.17 full 6-DOF rigid-body physics simulator** (1-to-1 Table 3.1 industrial 4.50 kg carbon UAV MJCF with 4 individual motor actuators, 2-axis active gimbal, real `<sensor>` suite + 4-UAV 3D `<hfield>` swarm) | `mujoco_uav_annotated_blueprint.png`, `mujoco_uav_closeup.png`, `mujoco_single_showcase.png`, `mujoco_swarm_showcase.png`, `mujoco_single_demo.mp4`, `mujoco_swarm_demo.mp4` |
+| `mujoco_sim/` | **MuJoCo 3.17 full 6-DOF rigid-body physics simulator** (42 procedural CAD `.obj` meshes for 1-to-1 Table 3.1 4.50 kg carbon UAV with 4 individual motor actuators, 2-axis active gimbal, real `<sensor>` suite + 4-UAV 3D `<hfield>` swarm) | `mujoco_uav_annotated_blueprint.png`, `mujoco_uav_closeup.png`, `mujoco_single_showcase.png`, `mujoco_swarm_showcase.png`, `mujoco_single_demo.mp4`, `mujoco_swarm_demo.mp4` |
 | `integration/` | **End-to-End Section 4 ↔ Section 3 Bridge** binding `Hill-Fire-Detection-Sim/section4_ai` (`ConfirmationGate`, `wind_forecast.project_perimeter`, live `v8n_base.onnx`) to Ray–DEM geolocation, WGS-84 GeoJSON & wind-prioritized APF + 6 unit tests | `figure_s5_end_to_end_integration.png`, `integration_metrics.json`, `fire_alert.geojson`, `section4_observations_replay.jsonl` |
 
 ## Quick Start
@@ -40,5 +40,5 @@ python3 swarm_3d_sim.py
 | 6-DOF PID 10 m/s Gust Peak Drift (`Std` vs `PID+ESO`) | 0.93 m | **0.25 m** | **-73.3%** |
 | Ray–DEM Hillside Geolocation Error (200 Views) | 20.81 m mean | **0.79 m mean** | **-96.2%** |
 | Minimum-Snap Patrol RMS Jerk (`Linear` vs `Min-Snap`) | 1.98 m/s³ | **0.42 m/s³** | **-78.8%** |
-| MuJoCo 6-DOF Physics (`mujoco_sim/`) | 10 m/s gust + 4-UAV `<hfield>` | **0.193 m drift; 0 coll.** | S-curve **0.322 m**; sep **42.8 m** eq. |
+| MuJoCo 6-DOF Physics (`mujoco_sim/`) | 10 m/s gust + 4-UAV `<hfield>` | **0.193 m drift; 0 coll.** | S-curve **0.322 m**; sep **42.5 m** eq. |
 | Section 4 ↔ 3 Integration (`integration/`) | 3/3 RGB false; 84.6% front | **0/3 false; 89.7% front** | **+5.2 pp** downwind; **0.39 m** alert; **50.8 FPS** ONNX |

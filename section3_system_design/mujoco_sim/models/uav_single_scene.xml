@@ -1,38 +1,86 @@
 <mujoco model="hk_hillfire_uav_single">
   <option timestep="0.005" gravity="0 0 -9.81" integrator="RK4"/>
   <visual>
-    <global offwidth="1920" offheight="1080"/>
-    <quality shadowsize="4096"/>
-    <headlight ambient="0.38 0.40 0.44" diffuse="0.58 0.58 0.60" specular="0.22 0.22 0.22"/>
-    <rgba haze="0.12 0.18 0.28 1"/>
+    <global offwidth="1920" offheight="1080" fovy="40"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <headlight ambient="0.30 0.33 0.38" diffuse="0.48 0.50 0.54" specular="0.22 0.22 0.24"/>
+    <rgba haze="0.08 0.12 0.19 1"/>
   </visual>
 
   <asset>
-    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.18 0.28 0.42" rgb2="0.05 0.09 0.16" width="512" height="512"/>
-    <texture name="blue_grid" type="2d" builtin="checker" rgb1="0.16 0.28 0.42" rgb2="0.23 0.37 0.53" width="512" height="512" mark="edge" markrgb="0.45 0.58 0.72"/>
-    <material name="ground_mat" texture="blue_grid" texrepeat="16 16" reflectance="0.16" specular="0.25"/>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.14 0.21 0.32" rgb2="0.04 0.06 0.11" width="512" height="512"/>
+    <texture name="slate_grid" type="2d" builtin="checker" rgb1="0.12 0.18 0.26" rgb2="0.16 0.23 0.33" width="512" height="512" mark="edge" markrgb="0.28 0.40 0.54"/>
+    <material name="ground_mat" texture="slate_grid" texrepeat="18 18" reflectance="0.18" specular="0.30" shininess="0.4"/>
     
     <texture name="carbon_tex" type="2d" file="../assets/carbon_weave.png"/>
-    <material name="carbon_weave"   texture="carbon_tex" texrepeat="6 6" specular="0.45" shininess="0.6" reflectance="0.05"/>
-    <material name="prop_carbon"    rgba="0.11 0.12 0.14 1" specular="0.35" shininess="0.5"/>
-    <material name="gunmetal"       rgba="0.20 0.22 0.26 1" specular="0.60" shininess="0.7"/>
-    <material name="cnc_alu"        rgba="0.78 0.81 0.85 1" specular="0.80" shininess="0.85"/>
-    <material name="cnc_red"        rgba="0.75 0.14 0.14 1" specular="0.65" shininess="0.7"/>
-    <material name="copper_coil"    rgba="0.76 0.42 0.18 1" specular="0.70" shininess="0.7"/>
-    <material name="esc_body"       rgba="0.14 0.16 0.20 1" specular="0.30" shininess="0.4"/>
-    <material name="pcb_green"      rgba="0.08 0.42 0.22 1" specular="0.35" shininess="0.5"/>
-    <material name="pcb_blue"       rgba="0.08 0.26 0.56 1" specular="0.35" shininess="0.5"/>
-    <material name="px4_case"       rgba="0.16 0.17 0.19 1" specular="0.45" shininess="0.6"/>
-    <material name="fireproof_case" rgba="0.90 0.32 0.06 1" specular="0.30" shininess="0.4"/>
-    <material name="rubber_black"   rgba="0.09 0.09 0.10 1" specular="0.12" shininess="0.15"/>
-    <material name="eo_sapphire"    rgba="0.10 0.44 0.88 1" specular="0.95" shininess="0.95" reflectance="0.25"/>
-    <material name="gold_lens"      rgba="0.88 0.68 0.20 1" specular="0.95" shininess="0.95" reflectance="0.25"/>
+    <texture name="alu_tex"    type="2d" file="../assets/brushed_alu.png"/>
+    <texture name="pcb_tex"    type="2d" file="../assets/pcb_trace.png"/>
+    <material name="carbon_weave"    texture="carbon_tex" texrepeat="2 2" specular="0.55" shininess="0.72" reflectance="0.06"/>
+    <material name="brushed_alu_mat" texture="alu_tex"    texrepeat="2 2" specular="0.70" shininess="0.74" reflectance="0.16"/>
+    <material name="pcb_trace_mat"   texture="pcb_tex"    texrepeat="2 2" specular="0.40" shininess="0.55"/>
+    <material name="prop_carbon"     rgba="0.10 0.11 0.13 1" specular="0.52" shininess="0.72" reflectance="0.05"/>
+    <material name="gunmetal"        rgba="0.18 0.20 0.24 1" specular="0.72" shininess="0.80" reflectance="0.10"/>
+    <material name="cnc_alu"         rgba="0.64 0.68 0.73 1" specular="0.78" shininess="0.82" reflectance="0.16"/>
+    <material name="cnc_red"         rgba="0.76 0.12 0.13 1" specular="0.72" shininess="0.78" reflectance="0.10"/>
+    <material name="copper_coil"     rgba="0.82 0.45 0.18 1" specular="0.82" shininess="0.82" reflectance="0.12"/>
+    <material name="esc_body"        rgba="0.12 0.14 0.18 1" specular="0.40" shininess="0.55"/>
+    <material name="pcb_blue"        rgba="0.06 0.22 0.52 1" specular="0.42" shininess="0.55"/>
+    <material name="px4_case"        rgba="0.14 0.15 0.18 1" specular="0.58" shininess="0.70"/>
+    <material name="rtk_white"       rgba="0.83 0.86 0.90 1" specular="0.42" shininess="0.62" reflectance="0.04"/>
+    <material name="fireproof_case"  rgba="0.90 0.31 0.05 1" specular="0.38" shininess="0.52"/>
+    <material name="rubber_black"    rgba="0.08 0.08 0.09 1" specular="0.14" shininess="0.18"/>
+    <material name="eo_sapphire"     rgba="0.08 0.42 0.92 1" specular="0.98" shininess="0.98" reflectance="0.32"/>
+    <material name="gold_lens"       rgba="0.90 0.70 0.18 1" specular="0.98" shininess="0.98" reflectance="0.32"/>
 
+        <mesh name="chassis_plate_bot" file="../assets/meshes/chassis_plate_bot.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="chassis_plate_top" file="../assets/meshes/chassis_plate_top.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="chassis_accent_trim" file="../assets/meshes/chassis_accent_trim.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="fuselage_side_cowls" file="../assets/meshes/fuselage_side_cowls.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="avionics_rollcage" file="../assets/meshes/avionics_rollcage.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="propeller_ccw" file="../assets/meshes/propeller_ccw.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="propeller_cw" file="../assets/meshes/propeller_cw.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="prop_tip_ccw" file="../assets/meshes/prop_tip_ccw.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="prop_tip_cw" file="../assets/meshes/prop_tip_cw.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="motor_mount_base" file="../assets/meshes/motor_mount_base.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="motor_stator" file="../assets/meshes/motor_stator.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="motor_bell" file="../assets/meshes/motor_bell.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="motor_spinner" file="../assets/meshes/motor_spinner.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="folding_clamp" file="../assets/meshes/folding_clamp.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="clamp_knob" file="../assets/meshes/clamp_knob.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="esc_housing" file="../assets/meshes/esc_housing.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="esc_heatsink" file="../assets/meshes/esc_heatsink.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="px4_cube_case" file="../assets/meshes/px4_cube_case.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="px4_carrier" file="../assets/meshes/px4_carrier.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="jetson_heatsink" file="../assets/meshes/jetson_heatsink.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="jetson_fan_blades" file="../assets/meshes/jetson_fan_blades.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="jetson_fan_ring" file="../assets/meshes/jetson_fan_ring.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="rtk_dome" file="../assets/meshes/rtk_dome.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="rtk_mast_base" file="../assets/meshes/rtk_mast_base.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="battery_hardcase" file="../assets/meshes/battery_hardcase.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="battery_cables" file="../assets/meshes/battery_cables.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="mesh_radio_body" file="../assets/meshes/mesh_radio_body.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="dipole_antenna" file="../assets/meshes/dipole_antenna.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="cellular_paddle" file="../assets/meshes/cellular_paddle.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="adsb_module" file="../assets/meshes/adsb_module.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="lidar_pod" file="../assets/meshes/lidar_pod.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="gimbal_mount_plate" file="../assets/meshes/gimbal_mount_plate.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="gimbal_damper" file="../assets/meshes/gimbal_damper.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="gimbal_roll_yoke" file="../assets/meshes/gimbal_roll_yoke.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="gimbal_motor_drum" file="../assets/meshes/gimbal_motor_drum.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="gimbal_pitch_turret" file="../assets/meshes/gimbal_pitch_turret.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="eo_lens_barrel" file="../assets/meshes/eo_lens_barrel.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="eo_lens_glass" file="../assets/meshes/eo_lens_glass.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="lwir_lens_barrel" file="../assets/meshes/lwir_lens_barrel.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="lwir_lens_glass" file="../assets/meshes/lwir_lens_glass.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="skid_tjoint" file="../assets/meshes/skid_tjoint.obj" scale="1.0000 1.0000 1.0000"/>
+    <mesh name="skid_foot" file="../assets/meshes/skid_foot.obj" scale="1.0000 1.0000 1.0000"/>
   </asset>
 
   <worldbody>
-    <light name="sun_key" directional="true" pos="4 -5 9" dir="-0.35 0.4 -0.85" diffuse="0.92 0.92 0.90" specular="0.40 0.40 0.40" castshadow="true"/>
-    <light name="rim_fill" directional="true" pos="-5 6 5" dir="0.5 -0.5 -0.5" diffuse="0.32 0.38 0.48" castshadow="false"/>
+    <!-- 3-Point Aerospace Studio Lighting Rig -->
+    <light name="sun_key"   directional="true" pos="4 -5 9"  dir="-0.40 0.45 -0.80" diffuse="0.96 0.94 0.90" specular="0.52 0.52 0.50" castshadow="true"/>
+    <light name="rim_cool"  directional="true" pos="-5 6 5"  dir="0.52 -0.52 -0.42" diffuse="0.38 0.48 0.62" specular="0.45 0.52 0.62" castshadow="false"/>
+    <light name="under_fill" directional="true" pos="2 3 -2" dir="-0.25 -0.35 0.70" diffuse="0.22 0.24 0.28" specular="0.08 0.08 0.10" castshadow="false"/>
 
     <geom name="floor" type="plane" size="30 30 0.1" material="ground_mat" contype="1" conaffinity="1"/>
 
@@ -51,356 +99,439 @@
     
     <body name="uav_0" pos="-1.200 0.000 0.180">
       <freejoint name="uav0_free"/>
-      <!-- Main structure + avionics + power mass = 4.38 kg (+ 0.10 kg gimbal + 0.02 kg rotors = 4.50 kg exact!) -->
+      <!-- Exact Table 3.1 Mass Budget: 4.38 kg chassis/avionics/battery + 0.10 kg gimbal + 0.02 kg rotors = 4.50 kg -->
       <inertial pos="0 0 0.01" mass="4.38" diaginertia="0.041 0.041 0.074"/>
-      <site name="uav0_imu_site" pos="0.0420 0 0.0740" size="0.01"/>
-      <!-- Downward Laser Altimeter / Rangefinder Optical Site (-Z axis points downward -> rotate +180 deg around X) -->
+      <site name="uav0_imu_site" pos="0.0440 0 0.0790" size="0.01"/>
+      <!-- Downward Laser Altimeter / Rangefinder Optical Site (-Z points downward) -->
       <site name="uav0_lidar_site" pos="0.0450 0.0480 -0.0220" euler="180 0 0" size="0.008"/>
 
       <!-- Clean Landing Collision Box matching Skid Bottom -->
       <geom name="uav0_col" type="box" pos="0 0 -0.0680" size="0.1500 0.1450 0.1080"
             rgba="0 0 0 0" contype="1" conaffinity="1"/>
 
-      <!-- ==================== 1. CARBON-FIBER 650mm AIRFRAME & PDB ==================== -->
-      <geom name="uav0_plate_bot" type="cylinder" pos="0 0 0.0020" size="0.1320 0.0050"
+      <!-- ==================== 1. CHAMFERED CNC 650mm CARBON AIRFRAME & PDB ==================== -->
+      <geom name="uav0_plate_bot" type="mesh" mesh="chassis_plate_bot" pos="0 0 0.0020"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom name="uav0_plate_top" type="cylinder" pos="0 0 0.0520" size="0.1280 0.0050"
+      <geom name="uav0_plate_top" type="mesh" mesh="chassis_plate_top" pos="0 0 0.0520"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <!-- Central Power Distribution Board (PCB Green + Copper Pads) -->
-      <geom name="uav0_pdb" type="box" pos="0 0 0.0150" size="0.0680 0.0680 0.0040"
-            material="pcb_green" contype="0" conaffinity="0"/>
-      <!-- Sleek Perimeter Accent Trim Ring (keeps woven carbon top plate visible!) -->
-      <geom name="uav0_accent" type="cylinder" pos="0 0 0.0510" size="0.1320 0.0032"
-            rgba="0.12 0.47 0.71 1" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.1090 0.0452 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0452 0.1090 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0452 0.1090 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1090 0.0452 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1090 -0.0452 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0452 -0.1090 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0452 -0.1090 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1090 -0.0452 0.0280" size="0.0055 0.0240" material="cnc_alu" contype="0" conaffinity="0"/>
+      <!-- Sleek Chamfered Perimeter Accent Trim Bezel & Vented Inter-Deck Side Cowls -->
+      <geom name="uav0_accent" type="mesh" mesh="chassis_accent_trim" pos="0 0 0.0490"
+            rgba="0.12 0.56 0.88 1" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="fuselage_side_cowls" pos="0 0 0"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <!-- Central Power Distribution Board (Gold-Trace PCB Texture) -->
+      <geom name="uav0_pdb" type="box" pos="0 0 0.0150" size="0.0700 0.0680 0.0038"
+            material="pcb_trace_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.1035 0.0429 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1035 0.0429 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0429 0.1035 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0429 0.1035 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0429 0.1035 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0429 0.1035 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1035 0.0429 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1035 0.0429 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1035 -0.0429 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1035 -0.0429 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0429 -0.1035 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0429 -0.1035 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0429 -0.1035 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0429 -0.1035 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1035 -0.0429 0.0270" size="0.0052 0.0220" material="brushed_alu_mat" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1035 -0.0429 0.0580" size="0.0042 0.0016" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1075 0.0849 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0849 0.1075 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0849 0.1075 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1075 0.0849 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.1075 -0.0849 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="-0.0849 -0.1075 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0849 -0.1075 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.1075 -0.0849 0.0580" size="0.0036 0.0014" material="cnc_alu" contype="0" conaffinity="0"/>
 
       <!-- ==================== 2. FLIGHT CONTROLLER (PIXHAWK / PX4 CUBE) ==================== -->
-      <geom type="sphere" pos="0.0200 -0.0180 0.0590" size="0.0065" rgba="0.95 0.42 0.06 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.0200 0.0180 0.0590" size="0.0065" rgba="0.95 0.42 0.06 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.0640 -0.0180 0.0590" size="0.0065" rgba="0.95 0.42 0.06 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.0640 0.0180 0.0590" size="0.0065" rgba="0.95 0.42 0.06 1" contype="0" conaffinity="0"/>
-      <geom name="uav0_px4_carrier" type="box" pos="0.0420 0 0.0660"
-            size="0.0320 0.0250 0.0040" material="pcb_blue" contype="0" conaffinity="0"/>
-      <geom name="uav0_px4_cube" type="box" pos="0.0420 0 0.0790"
-            size="0.0220 0.0220 0.0110" material="px4_case" contype="0" conaffinity="0"/>
-      <!-- PX4 Status LED Strip -->
-      <geom type="box" pos="0.0640 0 0.0790" size="0.0020 0.0100 0.0030"
-            rgba="0.1 0.95 0.4 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0220 -0.0180 0.0600" size="0.0055 0.0040" rgba="0.96 0.42 0.05 1" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0220 0.0180 0.0600" size="0.0055 0.0040" rgba="0.96 0.42 0.05 1" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0660 -0.0180 0.0600" size="0.0055 0.0040" rgba="0.96 0.42 0.05 1" contype="0" conaffinity="0"/><geom type="cylinder" pos="0.0660 0.0180 0.0600" size="0.0055 0.0040" rgba="0.96 0.42 0.05 1" contype="0" conaffinity="0"/>
+      <geom name="uav0_px4_carrier" type="mesh" mesh="px4_carrier" pos="0.0440 0 0.0660"
+            material="pcb_blue" contype="0" conaffinity="0"/>
+      <geom name="uav0_px4_cube" type="mesh" mesh="px4_cube_case" pos="0.0440 0 0.0800"
+            material="px4_case" contype="0" conaffinity="0"/>
+      <!-- Signature Cube Orange Top Collar Accent + Front RGB Status LED -->
+      <geom type="box" pos="0.0440 0 0.0935" size="0.0120 0.0120 0.0008"
+            rgba="0.96 0.44 0.06 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0665 0 0.0800" size="0.0018 0.0090 0.0028"
+            rgba="0.10 0.96 0.45 1" contype="0" conaffinity="0"/>
 
       <!-- ==================== 3. EDGE AI COMPUTE (NVIDIA JETSON ORIN NANO) ==================== -->
-      <geom name="uav0_jetson_pcb" type="box" pos="-0.0480 0 0.0660"
-            size="0.0400 0.0320 0.0050" material="pcb_green" contype="0" conaffinity="0"/>
-      <geom name="uav0_jetson_heatsink" type="box" pos="-0.0480 0 0.0780"
-            size="0.0360 0.0280 0.0080" material="gunmetal" contype="0" conaffinity="0"/>
-      <!-- NVIDIA Green Accent Badge + Cooling Fan Hub -->
-      <geom type="cylinder" pos="-0.0480 0 0.0950" size="0.0160 0.0030"
-            rgba="0.46 0.73 0.00 1" contype="0" conaffinity="0"/>
-      <geom type="box" pos="-0.0480 -0.0220 0.0890" size="0.0340 0.0025 0.0080" material="gunmetal" contype="0" conaffinity="0"/><geom type="box" pos="-0.0480 -0.0110 0.0890" size="0.0340 0.0025 0.0080" material="gunmetal" contype="0" conaffinity="0"/><geom type="box" pos="-0.0480 0.0000 0.0890" size="0.0340 0.0025 0.0080" material="gunmetal" contype="0" conaffinity="0"/><geom type="box" pos="-0.0480 0.0110 0.0890" size="0.0340 0.0025 0.0080" material="gunmetal" contype="0" conaffinity="0"/><geom type="box" pos="-0.0480 0.0220 0.0890" size="0.0340 0.0025 0.0080" material="gunmetal" contype="0" conaffinity="0"/>
+      <geom name="uav0_jetson_pcb" type="box" pos="-0.0480 0 0.0650"
+            size="0.0410 0.0330 0.0035" material="pcb_trace_mat" contype="0" conaffinity="0"/>
+      <geom name="uav0_jetson_heatsink" type="mesh" mesh="jetson_heatsink" pos="-0.0480 0 0.0740"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <!-- 7-Blade Recessed Axial Fan + Hollow NVIDIA-Green Shroud Ring -->
+      <geom type="mesh" mesh="jetson_fan_blades" pos="-0.0480 0 0.0810"
+            material="prop_carbon" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="jetson_fan_ring" pos="-0.0480 0 0.0870"
+            rgba="0.46 0.78 0.00 1" contype="0" conaffinity="0"/>
+      
+        <!-- Jetson I/O Metal Shield Block (Ethernet + Dual USB) & Corner Brass Standoffs -->
+        <geom type="box" pos="-0.0860 0.0120 0.0690" size="0.0050 0.0120 0.0060"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="-0.0140 0.0270 0.0610" size="0.0028 0.0045" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="-0.0140 -0.0270 0.0610" size="0.0028 0.0045" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="-0.0820 0.0270 0.0610" size="0.0028 0.0045" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="-0.0820 -0.0270 0.0610" size="0.0028 0.0045" material="gold_lens" contype="0" conaffinity="0"/>
+        <!-- Protective Avionics Carbon Roll-Frame Arch -->
+        <geom type="mesh" mesh="avionics_rollcage" pos="0 0 0" material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Braided Silicone Battery Power Leads arching cleanly into Central PDB -->
+        <geom type="mesh" mesh="battery_cables" pos="0 0 0" material="rubber_black" contype="0" conaffinity="0"/>
 
       <!-- ==================== 4. NAVIGATION SENSORS (RTK-GNSS + LASER ALTIMETER) ==================== -->
-      <!-- Foldable Carbon RTK-GNSS Mast + Dual-Band White Mushroom Dome -->
-      <geom type="cylinder" pos="0.0120 0.0680 0.0620" size="0.0110 0.0090"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.0120 0.0680 0.1180" size="0.0050 0.0520"
+      <!-- Foldable CNC Mast Hinge + Carbon Rod + Lathe-Revolved RTK-GNSS Radome + Cyan Lock Ring -->
+      <geom type="mesh" mesh="rtk_mast_base" pos="0.0120 0.0680 0.0560"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0120 0.0680 0.1180" size="0.0046 0.0480"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom name="uav0_rtk_dome" type="cylinder" pos="0.0120 0.0680 0.1740"
-            size="0.0340 0.0120" rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.0120 0.0680 0.1630" size="0.0350 0.0030"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <!-- Downward-Facing Laser Altimeter / LiDAR Rangefinder Pod (Underside Right) -->
-      <geom name="uav0_lidar_pod" type="box" pos="0.0450 0.0520 -0.0140"
-            size="0.0180 0.0140 0.0110" material="gunmetal" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.0450 0.0460 -0.0250" size="0.0050 0.0030"
-            rgba="0.80 0.08 0.15 1" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.0450 0.0580 -0.0250" size="0.0050 0.0030"
-            rgba="0.12 0.15 0.20 1" contype="0" conaffinity="0"/>
+      <geom name="uav0_rtk_dome" type="mesh" mesh="rtk_dome" pos="0.0120 0.0680 0.1720"
+            material="rtk_white" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0120 0.0680 0.1730" size="0.0362 0.0010"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0120 0.0680 0.1630" size="0.0335 0.0022"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0120 0.0680 0.1660" size="0.0358 0.0014"
+            rgba="0.06 0.88 1.00 1" contype="0" conaffinity="0"/>
+
+      <!-- Downward Dual-Optic Laser Altimeter / LiDAR Rangefinder Pod -->
+      <geom name="uav0_lidar_pod" type="mesh" mesh="lidar_pod" pos="0.0450 0.0520 -0.0130"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0450 0.0460 -0.0245" size="0.0052 0.0032"
+            rgba="0.88 0.08 0.14 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0450 0.0580 -0.0245" size="0.0052 0.0032"
+            material="eo_sapphire" contype="0" conaffinity="0"/>
 
       <!-- ==================== 5. COMMS & SAFETY (AD-HOC MESH + 4G/5G + ADS-B IN) ==================== -->
-      <!-- Rear Ad-Hoc Mesh Radio Transceiver + Dual Angled MIMO Dipole Antennas -->
-      <geom name="uav0_mesh_radio" type="box" pos="-0.1080 0 0.0280"
-            size="0.0220 0.0320 0.0130" material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="-0.1220 0.0200 0.0360 -0.1550 0.0550 0.1250"
-            size="0.0045" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="-0.1220 -0.0200 0.0360 -0.1550 -0.0550 0.1250"
-            size="0.0045" material="rubber_black" contype="0" conaffinity="0"/>
-
-      <!-- Side 4G/5G Cellular Telemetry Modem + Flat Paddle Antenna -->
-      <geom name="uav0_cellular_mod" type="box" pos="0.0100 -0.0880 0.0280"
-            size="0.0240 0.0140 0.0120" material="gunmetal" contype="0" conaffinity="0"/>
-      <geom type="box" pos="0.0100 -0.1050 0.0680" size="0.0120 0.0030 0.0320"
+      <!-- Rear Finned Tactical Ad-Hoc Mesh Radio + Gold SMA Nuts + Dual Angled MIMO Dipoles -->
+      <geom name="uav0_mesh_radio" type="mesh" mesh="mesh_radio_body" pos="-0.1060 0 0.0280"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.1180 0.0200 0.0420" size="0.0048 0.0045"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="-0.1180 -0.0200 0.0420" size="0.0048 0.0045"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="dipole_antenna" pos="-0.1180 0.0200 0.0450" euler="-22 -20 0"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="dipole_antenna" pos="-0.1180 -0.0200 0.0450" euler="22 -20 0"
             material="rubber_black" contype="0" conaffinity="0"/>
 
-      <!-- Dedicated ADS-B In Receiver Module + Vertical 1090 MHz Brass/Gold Stub Antenna -->
-      <geom name="uav0_adsb_rx" type="box" pos="0.0720 -0.0520 0.0650"
-            size="0.0160 0.0140 0.0080" material="cnc_red" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="0.0720 -0.0520 0.1080" size="0.0035 0.0360"
+      <!-- Side 4G/5G Cellular Telemetry Modem + Gold SMA + Sculpted Aerodynamic Paddle -->
+      <geom name="uav0_cellular_mod" type="mesh" mesh="lidar_pod" pos="0.0100 -0.0880 0.0280"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0100 -0.1050 0.0360" size="0.0045 0.0050"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="cellular_paddle" pos="0.0100 -0.1050 0.0390"
+            material="rubber_black" contype="0" conaffinity="0"/>
+
+      <!-- Dedicated ADS-B In Receiver Module + Gold SMA + 1090 MHz Coil-Loaded Whip -->
+      <geom name="uav0_adsb_rx" type="mesh" mesh="adsb_module" pos="0.0720 -0.0520 0.0640"
+            material="cnc_red" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0720 -0.0520 0.0740" size="0.0048 0.0040"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0720 -0.0520 0.0950" size="0.0052 0.0095"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="0.0720 -0.0520 0.1180" size="0.0024 0.0360"
             material="gold_lens" contype="0" conaffinity="0"/>
 
-      <!-- ==================== 6. FIREPROOF 6S 16,000 mAh LiPo BATTERY PACK ==================== -->
+      <!-- ==================== 6. RUGGED FIREPROOF 6S 16,000 mAh SMART LiPo PACK ==================== -->
       <!-- Underside Carbon Battery Tray -->
-      <geom type="box" pos="-0.0220 0 -0.0120" size="0.0880 0.0480 0.0040"
+      <geom type="box" pos="-0.0200 0 -0.0100" size="0.0880 0.0480 0.0038"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <!-- Fireproof Hard-Shell Orange-Red Enclosure + Black Retention Straps + Safety Latches -->
-      <geom name="uav0_batt" type="box" pos="-0.0220 0 -0.0480"
-            size="0.0840 0.0450 0.0320" material="fireproof_case" contype="0" conaffinity="0"/>
-      <geom type="box" pos="-0.0550 0 -0.0480" size="0.0110 0.0475 0.0340"
+      <!-- Chamfered Ribbed Fireproof Aerospace Hard-Case + Tactical Velcro Straps + CNC Buckles -->
+      <geom name="uav0_batt" type="mesh" mesh="battery_hardcase" pos="-0.0200 0 -0.0460"
+            material="fireproof_case" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0540 0 -0.0460" size="0.0115 0.0478 0.0338"
             material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="box" pos="0.0120 0 -0.0480" size="0.0110 0.0475 0.0340"
+      <geom type="box" pos="0.0140 0 -0.0460" size="0.0115 0.0478 0.0338"
             material="rubber_black" contype="0" conaffinity="0"/>
-      <!-- Metallic Latch & XT90 Power Connector -->
-      <geom type="box" pos="-0.1080 0 -0.0480" size="0.0050 0.0180 0.0140"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="box" pos="-0.0750 0.0480 -0.0260" size="0.0090 0.0070 0.0060"
+      <geom type="box" pos="-0.0540 -0.0485 -0.0460" size="0.0130 0.0025 0.0110"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0140 -0.0485 -0.0460" size="0.0130 0.0025 0.0110"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <!-- Rear Quick-Release CNC Latch + 4-Bar Green SoC LED Gauge + Yellow XT90-S Connector -->
+      <geom type="box" pos="-0.1060 0 -0.0540" size="0.0045 0.0200 0.0110"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.1065 -0.0150 -0.0360" size="0.0015 0.0032 0.0022" rgba="0.12 0.96 0.36 1" contype="0" conaffinity="0"/><geom type="box" pos="-0.1065 -0.0050 -0.0360" size="0.0015 0.0032 0.0022" rgba="0.12 0.96 0.36 1" contype="0" conaffinity="0"/><geom type="box" pos="-0.1065 0.0050 -0.0360" size="0.0015 0.0032 0.0022" rgba="0.12 0.96 0.36 1" contype="0" conaffinity="0"/><geom type="box" pos="-0.1065 0.0150 -0.0360" size="0.0015 0.0032 0.0022" rgba="0.12 0.96 0.36 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="-0.0750 0.0480 -0.0260" size="0.0095 0.0072 0.0062"
             rgba="0.96 0.80 0.05 1" contype="0" conaffinity="0"/>
 
-      <!-- ==================== 7. ARTICULATED 2-AXIS DUAL EO / LWIR THERMAL GIMBAL ==================== -->
-      <!-- Front Gimbal Vibration Isolator Plate + 4 Rubber Balls -->
-      <geom type="box" pos="0.1150 0 -0.0020" size="0.0340 0.0340 0.0040"
+      <!-- ==================== 7. ARTICULATED 2-AXIS DUAL EO ZOOM / LWIR THERMAL GIMBAL ==================== -->
+      <!-- Chamfered Carbon Vibration-Isolation Plates + 4 Hourglass Rubber Damper Balls -->
+      <geom type="mesh" mesh="gimbal_mount_plate" pos="0.1220 0 -0.0020"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="sphere" pos="0.0910 -0.0240 -0.0100" size="0.0075" rgba="0.10 0.10 0.12 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.0910 0.0240 -0.0100" size="0.0075" rgba="0.10 0.10 0.12 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.1390 -0.0240 -0.0100" size="0.0075" rgba="0.10 0.10 0.12 1" contype="0" conaffinity="0"/><geom type="sphere" pos="0.1390 0.0240 -0.0100" size="0.0075" rgba="0.10 0.10 0.12 1" contype="0" conaffinity="0"/>
-      <geom type="box" pos="0.1150 0 -0.0180" size="0.0320 0.0320 0.0040"
+      <geom type="mesh" mesh="gimbal_damper" pos="0.1000 -0.0220 -0.0105" material="rubber_black" contype="0" conaffinity="0"/><geom type="mesh" mesh="gimbal_damper" pos="0.1000 0.0220 -0.0105" material="rubber_black" contype="0" conaffinity="0"/><geom type="mesh" mesh="gimbal_damper" pos="0.1440 -0.0220 -0.0105" material="rubber_black" contype="0" conaffinity="0"/><geom type="mesh" mesh="gimbal_damper" pos="0.1440 0.0220 -0.0105" material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="gimbal_mount_plate" pos="0.1220 0 -0.0190"
             material="carbon_weave" contype="0" conaffinity="0"/>
 
       <!-- Gimbal Roll Axis Body -->
-      <body name="uav0_gimbal_roll" pos="0.1150 0 -0.0380">
+      <body name="uav0_gimbal_roll" pos="0.1220 0 -0.0360">
         <inertial pos="0 0 0" mass="0.04" diaginertia="2e-4 2e-4 2e-4"/>
         <joint name="uav0_gimbal_roll_jnt" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.02" armature="0.005"/>
-        <!-- Roll Motor + L-Shaped CNC Yoke -->
-        <geom type="cylinder" pos="-0.0240 0 0" euler="0 90 0" size="0.0130 0.0090"
+        <!-- Rear Brushless Roll Motor Drum + Curved CNC Aluminum Roll U-Yoke + Pitch Motor Caps -->
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="-0.0240 0 0.0020"
               material="gunmetal" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.0080 0.0360 -0.0120" size="0.0100 0.0050 0.0220"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.0080 -0.0360 -0.0120" size="0.0100 0.0050 0.0220"
-              material="cnc_alu" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_roll_yoke" pos="0 0 0"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="0.0080 0.0430 -0.0240" euler="0 0 90"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="0.0080 -0.0430 -0.0240" euler="0 0 -90"
+              material="gunmetal" contype="0" conaffinity="0"/>
 
-        <!-- Gimbal Pitch Axis Body: Dual EO Zoom + LWIR Thermal Camera Turret -->
+        <!-- Gimbal Pitch Axis Body: Sculpted Aerospace Dual EO Zoom + LWIR Thermal Turret -->
         <body name="uav0_gimbal_pitch" pos="0.0080 0 -0.0240">
           <inertial pos="0 0 0" mass="0.06" diaginertia="3e-4 3e-4 3e-4"/>
           <joint name="uav0_gimbal_pitch_jnt" type="hinge" axis="0 1 0" range="-0.35 1.35" damping="0.02" armature="0.005"/>
-          <!-- Main Rugged Dual-Sensor Housing -->
-          <geom name="uav0_cam_body" type="box" pos="0 0 0" size="0.0320 0.0360 0.0240"
+          <geom name="uav0_cam_body" type="mesh" mesh="gimbal_pitch_turret" pos="0 0 0"
                 material="gunmetal" contype="0" conaffinity="0"/>
-          <!-- EO Optical Zoom Barrel + Sapphire Lens (Left Side) -->
-          <geom type="cylinder" pos="0.0340 0.0160 0" euler="0 90 0"
-                size="0.0170 0.0120" material="carbon_weave" contype="0" conaffinity="0"/>
-          <geom name="uav0_eo_lens" type="cylinder" pos="0.0450 0.0160 0" euler="0 90 0"
-                size="0.0130 0.0030" material="eo_sapphire" contype="0" conaffinity="0"/>
-          <!-- LWIR Thermal Barrel + Gold Germanium Lens (Right Side) -->
-          <geom type="cylinder" pos="0.0340 -0.0160 0" euler="0 90 0"
-                size="0.0150 0.0100" material="cnc_red" contype="0" conaffinity="0"/>
-          <geom name="uav0_lwir_lens" type="cylinder" pos="0.0440 -0.0160 0" euler="0 90 0"
-                size="0.0110 0.0030" material="gold_lens" contype="0" conaffinity="0"/>
+          <!-- EO Optical Zoom Stepped Barrel + Curved Anti-Reflective Sapphire Lens (Left) -->
+          <geom type="mesh" mesh="eo_lens_barrel" pos="0.0310 0.0165 0"
+                material="carbon_weave" contype="0" conaffinity="0"/>
+          <geom name="uav0_eo_lens" type="mesh" mesh="eo_lens_glass" pos="0.0310 0.0165 0"
+                material="eo_sapphire" contype="0" conaffinity="0"/>
+          <!-- LWIR Thermal Stepped Barrel + Curved Gold Germanium Lens (Right) -->
+          <geom type="mesh" mesh="lwir_lens_barrel" pos="0.0310 -0.0165 0"
+                material="cnc_red" contype="0" conaffinity="0"/>
+          <geom name="uav0_lwir_lens" type="mesh" mesh="lwir_lens_glass" pos="0.0310 -0.0165 0"
+                material="gold_lens" contype="0" conaffinity="0"/>
         </body>
       </body>
 
       <!-- ==================== 8. REINFORCED CARBON T-SKID LANDING GEAR ==================== -->
-      <!-- Left Skid -->
-      <geom type="capsule" fromto="-0.0680 0.0820 0.0020 -0.0950 0.1320 -0.1620"
-            size="0.0075" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="0.0680 0.0820 0.0020 0.0950 0.1320 -0.1620"
-            size="0.0075" material="carbon_weave" contype="0" conaffinity="0"/>
+      <!-- Left Skid Assembly: Upper CNC Mounts, Legs, Cross-Brace, CNC T-Joints & Ribbed Rubber Feet -->
+      <geom type="box" pos="-0.0680 0.0820 -0.0030" size="0.0120 0.0110 0.0080"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0680 0.0820 -0.0030" size="0.0120 0.0110 0.0080"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.0680 0.0820 0.0000 -0.0980 0.1320 -0.1620"
+            size="0.0072" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.0680 0.0820 0.0000 0.0980 0.1320 -0.1620"
+            size="0.0072" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.0840 0.1090 -0.0860 0.0840 0.1090 -0.0860"
+            size="0.0044" material="carbon_weave" contype="0" conaffinity="0"/>
       <geom type="capsule" fromto="-0.1650 0.1320 -0.1650 0.1650 0.1320 -0.1650"
-            size="0.0095" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="-0.1680 0.1320 -0.1650 -0.1350 0.1320 -0.1650"
-            size="0.0125" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="0.1350 0.1320 -0.1650 0.1680 0.1320 -0.1650"
-            size="0.0125" material="rubber_black" contype="0" conaffinity="0"/>
-      <!-- Right Skid -->
-      <geom type="capsule" fromto="-0.0680 -0.0820 0.0020 -0.0950 -0.1320 -0.1620"
-            size="0.0075" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="0.0680 -0.0820 0.0020 0.0950 -0.1320 -0.1620"
-            size="0.0075" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="-0.1650 -0.1320 -0.1650 0.1650 -0.1320 -0.1650"
-            size="0.0095" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="-0.1680 -0.1320 -0.1650 -0.1350 -0.1320 -0.1650"
-            size="0.0125" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="0.1350 -0.1320 -0.1650 0.1680 -0.1320 -0.1650"
-            size="0.0125" material="rubber_black" contype="0" conaffinity="0"/>
-      
-        <!-- Arm fl: Carbon Boom, Folding Clamp, 40A ESC, BLDC Motor, Individual Thrust Site & Propeller -->
-        <geom name="uav0_arm_fl" type="capsule" fromto="0.0644 0.0644 0.0220 0.2300 0.2300 0.0260"
-              size="0.0135" material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- CNC Folding Arm Clamp -->
-        <geom type="box" pos="0.0966 0.0966 0.0230" euler="0 0 45.0"
-              size="0.0180 0.0190 0.0170" material="cnc_red" contype="0" conaffinity="0"/>
-        <!-- Arm-Mounted 40A ESC Module with Aluminum Heatsink -->
-        <geom name="uav0_esc_fl" type="box" pos="0.1472 0.1472 0.0240" euler="0 0 45.0"
-              size="0.0280 0.0140 0.0110" material="esc_body" contype="0" conaffinity="0"/>
-        <geom type="box" pos="0.1472 0.1472 0.0360" euler="0 0 45.0" size="0.0240 0.0110 0.0030" material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- CNC Motor Mount Base -->
-        <geom type="cylinder" pos="0.2300 0.2300 0.0260" size="0.0300 0.0080"
-              material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- BLDC Stator & Copper Windings Ring -->
-        <geom type="cylinder" pos="0.2300 0.2300 0.0420" size="0.0260 0.0110"
-              material="copper_coil" contype="0" conaffinity="0"/>
-        <!-- BLDC Outer Rotor Bell -->
-        <geom name="uav0_motor_fl" type="cylinder" pos="0.2300 0.2300 0.0520" size="0.0280 0.0100"
-              material="gunmetal" contype="0" conaffinity="0"/>
-        <!-- Prop Hub Spinner Nut -->
-        <geom type="cylinder" pos="0.2300 0.2300 0.0680" size="0.0100 0.0070"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- Under-Motor Navigation LED -->
-        <geom type="sphere" pos="0.2300 0.2300 0.0090" size="0.0110"
-              rgba="0.08 0.92 0.28 1" contype="0" conaffinity="0"/>
+            size="0.0092" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="-0.0980 0.1320 -0.1650"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="0.0980 0.1320 -0.1650"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="0.1640 0.1320 -0.1650"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="-0.1640 0.1320 -0.1650" euler="0 0 180"
+            material="rubber_black" contype="0" conaffinity="0"/>
 
-        <!-- Exact Physical Thrust & Torque Application Site -->
+      <!-- Right Skid Assembly -->
+      <geom type="box" pos="-0.0680 -0.0820 -0.0030" size="0.0120 0.0110 0.0080"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="0.0680 -0.0820 -0.0030" size="0.0120 0.0110 0.0080"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.0680 -0.0820 0.0000 -0.0980 -0.1320 -0.1620"
+            size="0.0072" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="0.0680 -0.0820 0.0000 0.0980 -0.1320 -0.1620"
+            size="0.0072" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.0840 -0.1090 -0.0860 0.0840 -0.1090 -0.0860"
+            size="0.0044" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="-0.1650 -0.1320 -0.1650 0.1650 -0.1320 -0.1650"
+            size="0.0092" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="-0.0980 -0.1320 -0.1650"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="0.0980 -0.1320 -0.1650"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="0.1640 -0.1320 -0.1650"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="-0.1640 -0.1320 -0.1650" euler="0 0 180"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      
+        <!-- Arm fl: Carbon Boom, CNC Folding Clamp, 40A ESC, Vented BLDC Motor & Twisted NACA Propeller -->
+        <geom name="uav0_arm_fl" type="capsule" fromto="0.0598 0.0598 0.0230 0.2231 0.2231 0.0250"
+              size="0.0125" material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- Anodized Red CNC Split-Collar Folding Arm Clamp -->
+        <geom type="mesh" mesh="folding_clamp" pos="0.1012 0.1012 0.0240" euler="0 0 45.0"
+              material="cnc_red" contype="0" conaffinity="0"/>
+        <!-- Contoured Arm-Mounted 40A FOC ESC Module -->
+        <geom name="uav0_esc_fl" type="mesh" mesh="esc_housing" pos="0.1541 0.1541 0.0240" euler="0 0 45.0"
+              material="esc_body" contype="0" conaffinity="0"/>
+        <!-- Knurled Quick-Release Clamp Locking Knob -->
+<geom type="mesh" mesh="clamp_knob" pos="0.0885 0.1139 0.0240" euler="0 0 45.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- 7-Fin Extruded Aluminum ESC Heatsink -->
+<geom type="mesh" mesh="esc_heatsink" pos="0.1541 0.1541 0.0350" euler="0 0 45.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- Braided Under-Arm 3-Phase Motor Cable Conduit -->
+<geom type="capsule" fromto="0.1012 0.1012 0.0110 0.2139 0.2139 0.0140" size="0.0028" material="rubber_black" contype="0" conaffinity="0"/>
+<!-- ESC Telemetry Status LED -->
+<geom type="sphere" pos="0.1428 0.1654 0.0260" size="0.0028" rgba="0.10 0.95 0.45 1" contype="0" conaffinity="0"/>
+
+        <!-- Teardrop CNC Carbon/Alu Motor Mount Base -->
+        <geom type="mesh" mesh="motor_mount_base" pos="0.2300 0.2300 0.0250" euler="0 0 45.0"
+              material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- 12-Pole Corrugated Copper Stator Windings Core -->
+        <geom type="mesh" mesh="motor_stator" pos="0.2300 0.2300 0.0320"
+              material="copper_coil" contype="0" conaffinity="0"/>
+        <!-- Vented Stepped CNC Gunmetal BLDC Outer Rotor Bell -->
+        <geom name="uav0_motor_fl" type="mesh" mesh="motor_bell" pos="0.2300 0.2300 0.0390"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Faceted Conical CNC Silver Prop Spinner Nut + Collar -->
+        <geom type="mesh" mesh="motor_spinner" pos="0.2300 0.2300 0.0640"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <!-- Under-Motor Navigation LED Bezel & Glowing Lens -->
+        <geom type="cylinder" pos="0.2300 0.2300 0.0140" size="0.0115 0.0035"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="0.2300 0.2300 0.0100" size="0.0092"
+              rgba="0.08 0.95 0.30 1" contype="0" conaffinity="0"/>
+
+        <!-- Exact Physical Thrust & Reaction-Torque Application Site -->
         <site name="uav0_motor_site_fl" pos="0.2300 0.2300 0.0660" size="0.01"/>
 
-        <!-- Animated Tapered Carbon-Fiber Propeller -->
-        <body name="uav0_rotor_fl" pos="0.2300 0.2300 0.0650">
+        <!-- Animated Sculpted 3D Twisted NACA-2412 Carbon-Fiber Propeller -->
+        <body name="uav0_rotor_fl" pos="0.2300 0.2300 0.0620">
           <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
           <joint name="uav0_prop_jnt_fl" type="hinge" axis="0 0 1" damping="0.0"/>
-          <geom type="box" pos="0 0 0" size="0.0910 0.0170 0.0025"
-                euler="5 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <!-- Safety Yellow Prop Tips -->
-          <geom type="box" pos="0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <!-- Subtle Spinning Motion-Blur Disc -->
-          <geom type="cylinder" size="0.1750 0.0015" rgba="0.80 0.88 0.96 0.11" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="propeller_ccw" material="prop_carbon" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="prop_tip_ccw" rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
+          <!-- Twin CNC Folding Blade-Grip Pivot Bolts -->
+          <geom type="cylinder" pos="0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <geom type="cylinder" pos="-0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <!-- Ultra-Subtle Spinning Rotor Sweep Disc -->
+          <geom type="cylinder" size="0.1750 0.0010" rgba="0.82 0.90 0.98 0.065" contype="0" conaffinity="0"/>
         </body>
-        <!-- Arm fr: Carbon Boom, Folding Clamp, 40A ESC, BLDC Motor, Individual Thrust Site & Propeller -->
-        <geom name="uav0_arm_fr" type="capsule" fromto="0.0644 -0.0644 0.0220 0.2300 -0.2300 0.0260"
-              size="0.0135" material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- CNC Folding Arm Clamp -->
-        <geom type="box" pos="0.0966 -0.0966 0.0230" euler="0 0 -45.0"
-              size="0.0180 0.0190 0.0170" material="cnc_red" contype="0" conaffinity="0"/>
-        <!-- Arm-Mounted 40A ESC Module with Aluminum Heatsink -->
-        <geom name="uav0_esc_fr" type="box" pos="0.1472 -0.1472 0.0240" euler="0 0 -45.0"
-              size="0.0280 0.0140 0.0110" material="esc_body" contype="0" conaffinity="0"/>
-        <geom type="box" pos="0.1472 -0.1472 0.0360" euler="0 0 -45.0" size="0.0240 0.0110 0.0030" material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- CNC Motor Mount Base -->
-        <geom type="cylinder" pos="0.2300 -0.2300 0.0260" size="0.0300 0.0080"
-              material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- BLDC Stator & Copper Windings Ring -->
-        <geom type="cylinder" pos="0.2300 -0.2300 0.0420" size="0.0260 0.0110"
-              material="copper_coil" contype="0" conaffinity="0"/>
-        <!-- BLDC Outer Rotor Bell -->
-        <geom name="uav0_motor_fr" type="cylinder" pos="0.2300 -0.2300 0.0520" size="0.0280 0.0100"
-              material="gunmetal" contype="0" conaffinity="0"/>
-        <!-- Prop Hub Spinner Nut -->
-        <geom type="cylinder" pos="0.2300 -0.2300 0.0680" size="0.0100 0.0070"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- Under-Motor Navigation LED -->
-        <geom type="sphere" pos="0.2300 -0.2300 0.0090" size="0.0110"
-              rgba="0.96 0.16 0.14 1" contype="0" conaffinity="0"/>
+        <!-- Arm fr: Carbon Boom, CNC Folding Clamp, 40A ESC, Vented BLDC Motor & Twisted NACA Propeller -->
+        <geom name="uav0_arm_fr" type="capsule" fromto="0.0598 -0.0598 0.0230 0.2231 -0.2231 0.0250"
+              size="0.0125" material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- Anodized Red CNC Split-Collar Folding Arm Clamp -->
+        <geom type="mesh" mesh="folding_clamp" pos="0.1012 -0.1012 0.0240" euler="0 0 -45.0"
+              material="cnc_red" contype="0" conaffinity="0"/>
+        <!-- Contoured Arm-Mounted 40A FOC ESC Module -->
+        <geom name="uav0_esc_fr" type="mesh" mesh="esc_housing" pos="0.1541 -0.1541 0.0240" euler="0 0 -45.0"
+              material="esc_body" contype="0" conaffinity="0"/>
+        <!-- Knurled Quick-Release Clamp Locking Knob -->
+<geom type="mesh" mesh="clamp_knob" pos="0.1139 -0.0885 0.0240" euler="0 0 -45.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- 7-Fin Extruded Aluminum ESC Heatsink -->
+<geom type="mesh" mesh="esc_heatsink" pos="0.1541 -0.1541 0.0350" euler="0 0 -45.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- Braided Under-Arm 3-Phase Motor Cable Conduit -->
+<geom type="capsule" fromto="0.1012 -0.1012 0.0110 0.2139 -0.2139 0.0140" size="0.0028" material="rubber_black" contype="0" conaffinity="0"/>
+<!-- ESC Telemetry Status LED -->
+<geom type="sphere" pos="0.1654 -0.1428 0.0260" size="0.0028" rgba="0.10 0.95 0.45 1" contype="0" conaffinity="0"/>
 
-        <!-- Exact Physical Thrust & Torque Application Site -->
+        <!-- Teardrop CNC Carbon/Alu Motor Mount Base -->
+        <geom type="mesh" mesh="motor_mount_base" pos="0.2300 -0.2300 0.0250" euler="0 0 -45.0"
+              material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- 12-Pole Corrugated Copper Stator Windings Core -->
+        <geom type="mesh" mesh="motor_stator" pos="0.2300 -0.2300 0.0320"
+              material="copper_coil" contype="0" conaffinity="0"/>
+        <!-- Vented Stepped CNC Gunmetal BLDC Outer Rotor Bell -->
+        <geom name="uav0_motor_fr" type="mesh" mesh="motor_bell" pos="0.2300 -0.2300 0.0390"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Faceted Conical CNC Silver Prop Spinner Nut + Collar -->
+        <geom type="mesh" mesh="motor_spinner" pos="0.2300 -0.2300 0.0640"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <!-- Under-Motor Navigation LED Bezel & Glowing Lens -->
+        <geom type="cylinder" pos="0.2300 -0.2300 0.0140" size="0.0115 0.0035"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="0.2300 -0.2300 0.0100" size="0.0092"
+              rgba="0.98 0.16 0.14 1" contype="0" conaffinity="0"/>
+
+        <!-- Exact Physical Thrust & Reaction-Torque Application Site -->
         <site name="uav0_motor_site_fr" pos="0.2300 -0.2300 0.0660" size="0.01"/>
 
-        <!-- Animated Tapered Carbon-Fiber Propeller -->
-        <body name="uav0_rotor_fr" pos="0.2300 -0.2300 0.0650">
+        <!-- Animated Sculpted 3D Twisted NACA-2412 Carbon-Fiber Propeller -->
+        <body name="uav0_rotor_fr" pos="0.2300 -0.2300 0.0620">
           <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
           <joint name="uav0_prop_jnt_fr" type="hinge" axis="0 0 1" damping="0.0"/>
-          <geom type="box" pos="0 0 0" size="0.0910 0.0170 0.0025"
-                euler="5 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <!-- Safety Yellow Prop Tips -->
-          <geom type="box" pos="0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <!-- Subtle Spinning Motion-Blur Disc -->
-          <geom type="cylinder" size="0.1750 0.0015" rgba="0.80 0.88 0.96 0.11" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="propeller_cw" material="prop_carbon" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="prop_tip_cw" rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
+          <!-- Twin CNC Folding Blade-Grip Pivot Bolts -->
+          <geom type="cylinder" pos="0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <geom type="cylinder" pos="-0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <!-- Ultra-Subtle Spinning Rotor Sweep Disc -->
+          <geom type="cylinder" size="0.1750 0.0010" rgba="0.82 0.90 0.98 0.065" contype="0" conaffinity="0"/>
         </body>
-        <!-- Arm rl: Carbon Boom, Folding Clamp, 40A ESC, BLDC Motor, Individual Thrust Site & Propeller -->
-        <geom name="uav0_arm_rl" type="capsule" fromto="-0.0644 0.0644 0.0220 -0.2300 0.2300 0.0260"
-              size="0.0135" material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- CNC Folding Arm Clamp -->
-        <geom type="box" pos="-0.0966 0.0966 0.0230" euler="0 0 135.0"
-              size="0.0180 0.0190 0.0170" material="cnc_red" contype="0" conaffinity="0"/>
-        <!-- Arm-Mounted 40A ESC Module with Aluminum Heatsink -->
-        <geom name="uav0_esc_rl" type="box" pos="-0.1472 0.1472 0.0240" euler="0 0 135.0"
-              size="0.0280 0.0140 0.0110" material="esc_body" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.1472 0.1472 0.0360" euler="0 0 135.0" size="0.0240 0.0110 0.0030" material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- CNC Motor Mount Base -->
-        <geom type="cylinder" pos="-0.2300 0.2300 0.0260" size="0.0300 0.0080"
-              material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- BLDC Stator & Copper Windings Ring -->
-        <geom type="cylinder" pos="-0.2300 0.2300 0.0420" size="0.0260 0.0110"
-              material="copper_coil" contype="0" conaffinity="0"/>
-        <!-- BLDC Outer Rotor Bell -->
-        <geom name="uav0_motor_rl" type="cylinder" pos="-0.2300 0.2300 0.0520" size="0.0280 0.0100"
-              material="gunmetal" contype="0" conaffinity="0"/>
-        <!-- Prop Hub Spinner Nut -->
-        <geom type="cylinder" pos="-0.2300 0.2300 0.0680" size="0.0100 0.0070"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- Under-Motor Navigation LED -->
-        <geom type="sphere" pos="-0.2300 0.2300 0.0090" size="0.0110"
-              rgba="0.18 0.62 1.00 1" contype="0" conaffinity="0"/>
+        <!-- Arm rl: Carbon Boom, CNC Folding Clamp, 40A ESC, Vented BLDC Motor & Twisted NACA Propeller -->
+        <geom name="uav0_arm_rl" type="capsule" fromto="-0.0598 0.0598 0.0230 -0.2231 0.2231 0.0250"
+              size="0.0125" material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- Anodized Red CNC Split-Collar Folding Arm Clamp -->
+        <geom type="mesh" mesh="folding_clamp" pos="-0.1012 0.1012 0.0240" euler="0 0 135.0"
+              material="cnc_red" contype="0" conaffinity="0"/>
+        <!-- Contoured Arm-Mounted 40A FOC ESC Module -->
+        <geom name="uav0_esc_rl" type="mesh" mesh="esc_housing" pos="-0.1541 0.1541 0.0240" euler="0 0 135.0"
+              material="esc_body" contype="0" conaffinity="0"/>
+        <!-- Knurled Quick-Release Clamp Locking Knob -->
+<geom type="mesh" mesh="clamp_knob" pos="-0.1139 0.0885 0.0240" euler="0 0 135.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- 7-Fin Extruded Aluminum ESC Heatsink -->
+<geom type="mesh" mesh="esc_heatsink" pos="-0.1541 0.1541 0.0350" euler="0 0 135.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- Braided Under-Arm 3-Phase Motor Cable Conduit -->
+<geom type="capsule" fromto="-0.1012 0.1012 0.0110 -0.2139 0.2139 0.0140" size="0.0028" material="rubber_black" contype="0" conaffinity="0"/>
+<!-- ESC Telemetry Status LED -->
+<geom type="sphere" pos="-0.1654 0.1428 0.0260" size="0.0028" rgba="0.10 0.95 0.45 1" contype="0" conaffinity="0"/>
 
-        <!-- Exact Physical Thrust & Torque Application Site -->
+        <!-- Teardrop CNC Carbon/Alu Motor Mount Base -->
+        <geom type="mesh" mesh="motor_mount_base" pos="-0.2300 0.2300 0.0250" euler="0 0 135.0"
+              material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- 12-Pole Corrugated Copper Stator Windings Core -->
+        <geom type="mesh" mesh="motor_stator" pos="-0.2300 0.2300 0.0320"
+              material="copper_coil" contype="0" conaffinity="0"/>
+        <!-- Vented Stepped CNC Gunmetal BLDC Outer Rotor Bell -->
+        <geom name="uav0_motor_rl" type="mesh" mesh="motor_bell" pos="-0.2300 0.2300 0.0390"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Faceted Conical CNC Silver Prop Spinner Nut + Collar -->
+        <geom type="mesh" mesh="motor_spinner" pos="-0.2300 0.2300 0.0640"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <!-- Under-Motor Navigation LED Bezel & Glowing Lens -->
+        <geom type="cylinder" pos="-0.2300 0.2300 0.0140" size="0.0115 0.0035"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="-0.2300 0.2300 0.0100" size="0.0092"
+              rgba="0.16 0.64 1.00 1" contype="0" conaffinity="0"/>
+
+        <!-- Exact Physical Thrust & Reaction-Torque Application Site -->
         <site name="uav0_motor_site_rl" pos="-0.2300 0.2300 0.0660" size="0.01"/>
 
-        <!-- Animated Tapered Carbon-Fiber Propeller -->
-        <body name="uav0_rotor_rl" pos="-0.2300 0.2300 0.0650">
+        <!-- Animated Sculpted 3D Twisted NACA-2412 Carbon-Fiber Propeller -->
+        <body name="uav0_rotor_rl" pos="-0.2300 0.2300 0.0620">
           <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
           <joint name="uav0_prop_jnt_rl" type="hinge" axis="0 0 1" damping="0.0"/>
-          <geom type="box" pos="0 0 0" size="0.0910 0.0170 0.0025"
-                euler="5 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <!-- Safety Yellow Prop Tips -->
-          <geom type="box" pos="0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <!-- Subtle Spinning Motion-Blur Disc -->
-          <geom type="cylinder" size="0.1750 0.0015" rgba="0.80 0.88 0.96 0.11" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="propeller_cw" material="prop_carbon" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="prop_tip_cw" rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
+          <!-- Twin CNC Folding Blade-Grip Pivot Bolts -->
+          <geom type="cylinder" pos="0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <geom type="cylinder" pos="-0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <!-- Ultra-Subtle Spinning Rotor Sweep Disc -->
+          <geom type="cylinder" size="0.1750 0.0010" rgba="0.82 0.90 0.98 0.065" contype="0" conaffinity="0"/>
         </body>
-        <!-- Arm rr: Carbon Boom, Folding Clamp, 40A ESC, BLDC Motor, Individual Thrust Site & Propeller -->
-        <geom name="uav0_arm_rr" type="capsule" fromto="-0.0644 -0.0644 0.0220 -0.2300 -0.2300 0.0260"
-              size="0.0135" material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- CNC Folding Arm Clamp -->
-        <geom type="box" pos="-0.0966 -0.0966 0.0230" euler="0 0 -135.0"
-              size="0.0180 0.0190 0.0170" material="cnc_red" contype="0" conaffinity="0"/>
-        <!-- Arm-Mounted 40A ESC Module with Aluminum Heatsink -->
-        <geom name="uav0_esc_rr" type="box" pos="-0.1472 -0.1472 0.0240" euler="0 0 -135.0"
-              size="0.0280 0.0140 0.0110" material="esc_body" contype="0" conaffinity="0"/>
-        <geom type="box" pos="-0.1472 -0.1472 0.0360" euler="0 0 -135.0" size="0.0240 0.0110 0.0030" material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- CNC Motor Mount Base -->
-        <geom type="cylinder" pos="-0.2300 -0.2300 0.0260" size="0.0300 0.0080"
-              material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- BLDC Stator & Copper Windings Ring -->
-        <geom type="cylinder" pos="-0.2300 -0.2300 0.0420" size="0.0260 0.0110"
-              material="copper_coil" contype="0" conaffinity="0"/>
-        <!-- BLDC Outer Rotor Bell -->
-        <geom name="uav0_motor_rr" type="cylinder" pos="-0.2300 -0.2300 0.0520" size="0.0280 0.0100"
-              material="gunmetal" contype="0" conaffinity="0"/>
-        <!-- Prop Hub Spinner Nut -->
-        <geom type="cylinder" pos="-0.2300 -0.2300 0.0680" size="0.0100 0.0070"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- Under-Motor Navigation LED -->
-        <geom type="sphere" pos="-0.2300 -0.2300 0.0090" size="0.0110"
-              rgba="0.18 0.62 1.00 1" contype="0" conaffinity="0"/>
+        <!-- Arm rr: Carbon Boom, CNC Folding Clamp, 40A ESC, Vented BLDC Motor & Twisted NACA Propeller -->
+        <geom name="uav0_arm_rr" type="capsule" fromto="-0.0598 -0.0598 0.0230 -0.2231 -0.2231 0.0250"
+              size="0.0125" material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- Anodized Red CNC Split-Collar Folding Arm Clamp -->
+        <geom type="mesh" mesh="folding_clamp" pos="-0.1012 -0.1012 0.0240" euler="0 0 -135.0"
+              material="cnc_red" contype="0" conaffinity="0"/>
+        <!-- Contoured Arm-Mounted 40A FOC ESC Module -->
+        <geom name="uav0_esc_rr" type="mesh" mesh="esc_housing" pos="-0.1541 -0.1541 0.0240" euler="0 0 -135.0"
+              material="esc_body" contype="0" conaffinity="0"/>
+        <!-- Knurled Quick-Release Clamp Locking Knob -->
+<geom type="mesh" mesh="clamp_knob" pos="-0.0885 -0.1139 0.0240" euler="0 0 -135.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- 7-Fin Extruded Aluminum ESC Heatsink -->
+<geom type="mesh" mesh="esc_heatsink" pos="-0.1541 -0.1541 0.0350" euler="0 0 -135.0" material="brushed_alu_mat" contype="0" conaffinity="0"/>
+<!-- Braided Under-Arm 3-Phase Motor Cable Conduit -->
+<geom type="capsule" fromto="-0.1012 -0.1012 0.0110 -0.2139 -0.2139 0.0140" size="0.0028" material="rubber_black" contype="0" conaffinity="0"/>
+<!-- ESC Telemetry Status LED -->
+<geom type="sphere" pos="-0.1428 -0.1654 0.0260" size="0.0028" rgba="0.10 0.95 0.45 1" contype="0" conaffinity="0"/>
 
-        <!-- Exact Physical Thrust & Torque Application Site -->
+        <!-- Teardrop CNC Carbon/Alu Motor Mount Base -->
+        <geom type="mesh" mesh="motor_mount_base" pos="-0.2300 -0.2300 0.0250" euler="0 0 -135.0"
+              material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- 12-Pole Corrugated Copper Stator Windings Core -->
+        <geom type="mesh" mesh="motor_stator" pos="-0.2300 -0.2300 0.0320"
+              material="copper_coil" contype="0" conaffinity="0"/>
+        <!-- Vented Stepped CNC Gunmetal BLDC Outer Rotor Bell -->
+        <geom name="uav0_motor_rr" type="mesh" mesh="motor_bell" pos="-0.2300 -0.2300 0.0390"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Faceted Conical CNC Silver Prop Spinner Nut + Collar -->
+        <geom type="mesh" mesh="motor_spinner" pos="-0.2300 -0.2300 0.0640"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <!-- Under-Motor Navigation LED Bezel & Glowing Lens -->
+        <geom type="cylinder" pos="-0.2300 -0.2300 0.0140" size="0.0115 0.0035"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="-0.2300 -0.2300 0.0100" size="0.0092"
+              rgba="0.16 0.64 1.00 1" contype="0" conaffinity="0"/>
+
+        <!-- Exact Physical Thrust & Reaction-Torque Application Site -->
         <site name="uav0_motor_site_rr" pos="-0.2300 -0.2300 0.0660" size="0.01"/>
 
-        <!-- Animated Tapered Carbon-Fiber Propeller -->
-        <body name="uav0_rotor_rr" pos="-0.2300 -0.2300 0.0650">
+        <!-- Animated Sculpted 3D Twisted NACA-2412 Carbon-Fiber Propeller -->
+        <body name="uav0_rotor_rr" pos="-0.2300 -0.2300 0.0620">
           <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
           <joint name="uav0_prop_jnt_rr" type="hinge" axis="0 0 1" damping="0.0"/>
-          <geom type="box" pos="0 0 0" size="0.0910 0.0170 0.0025"
-                euler="5 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1295 0 0" size="0.0455 0.0110 0.0020"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <!-- Safety Yellow Prop Tips -->
-          <geom type="box" pos="0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <geom type="box" pos="-0.1697 0 0" size="0.0052 0.0100 0.0022"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <!-- Subtle Spinning Motion-Blur Disc -->
-          <geom type="cylinder" size="0.1750 0.0015" rgba="0.80 0.88 0.96 0.11" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="propeller_ccw" material="prop_carbon" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="prop_tip_ccw" rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
+          <!-- Twin CNC Folding Blade-Grip Pivot Bolts -->
+          <geom type="cylinder" pos="0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <geom type="cylinder" pos="-0.0160 0 0.0060" size="0.0030 0.0018"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <!-- Ultra-Subtle Spinning Rotor Sweep Disc -->
+          <geom type="cylinder" size="0.1750 0.0010" rgba="0.82 0.90 0.98 0.065" contype="0" conaffinity="0"/>
         </body>
     </body>
   </worldbody>

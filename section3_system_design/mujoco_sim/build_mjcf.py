@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
 """
-Industrial-Grade 1-to-1 MJCF Model & Asset Builder for ROSE5770 Section 3.
+Industrial-Grade 1-to-1 CAD-Mesh MJCF Model & Asset Builder for ROSE5770 Section 3.
 
-Every hardware subsystem in Report Table 2 is explicitly modeled in 3D geometry,
-physics actuation, and MuJoCo <sensor> definitions:
-  1. Airframe & MTOW (650 mm carbon-fiber X4, 4.50 kg total mass):
-     - Woven carbon-fiber octagonal upper/lower plates, 8 CNC aluminum standoffs,
-       arm-folding CNC clamps, reinforced carbon T-skid landing gear with dampers.
+Every hardware subsystem in Report Table 3.1 is modeled with custom beveled/sculpted
+Wavefront OBJ CAD meshes (with explicit normals & UVs), high-resolution procedural
+textures, real 4-motor physics actuation, and MuJoCo <sensor> definitions:
+  1. Airframe & MTOW (650 mm woven carbon-fiber X4, 4.50 kg exact MTOW):
+     - Chamfered octagonal carbon upper/lower decks with 4 flared X-arm root lugs,
+       protective avionics roll-frame, 8 CNC aluminum standoffs + hex bolts,
+       anodized red CNC folding arm clamps + knurled locking knobs, reinforced
+       carbon T-skid landing gear with CNC T-joints, cross-braces & ribbed rubber feet.
   2. Propulsion & Power:
-     - 4x individual brushless motors at exact X4 sites (±0.23 m -> 650 mm wheelbase)
-       with 4 individual thrust+reaction-torque site actuators (0-24 N each),
-       4x arm-mounted finned 40A ESC modules, 4x tapered carbon propellers + spinners,
-       central PDB, and fireproof hard-case 6S 16,000 mAh LiPo battery with latches & straps.
-  3. Flight & Edge Compute (separated & explicitly modeled):
-     - Pixhawk / PX4 Cube flight controller on 4 orange anti-vibration damper balls (at CG)
-     - NVIDIA Jetson Orin Nano carrier board + finned aluminum heatsink + cooling fan.
+     - 4x individual vented BLDC motors at exact X4 sites (±0.23 m -> 650 mm wheelbase)
+       with 12-pole notched copper stators, teardrop carbon/CNC mounts, faceted spinners,
+       4x sculpted 3D twisted NACA-2412 carbon propellers + conforming yellow tips,
+       4x contoured 40A ESCs with 7-fin aluminum heatsinks & braided 3-phase leads,
+       central gold-trace PDB, and ruggedized ribbed 6S 16 Ah LiPo pack + XT90 + cables.
+  3. Flight & Edge Compute:
+     - Stepped beveled Pixhawk / PX4 Cube on orange vibration dampers + carrier connectors
+     - NVIDIA Jetson Orin Nano PCB + 11-fin carved heatsink + 7-blade axial cooling fan.
   4. Perception Payload:
-     - Articulated 2-Axis Stabilized Gimbal (4-ball damper plate -> roll yoke -> pitch turret)
-       carrying sapphire EO zoom lens + metallic gold Germanium LWIR thermal lens + lens hoods,
-       driven by active MuJoCo roll/pitch stabilization actuators.
-  5. Navigation Sensors (both 3D pods AND real MuJoCo <sensor> blocks):
-     - Foldable carbon RTK-GNSS mushroom antenna mast + onboard 9-DOF IMU/barometer (inside PX4)
-     - Downward-facing Laser Altimeter (LiDAR rangefinder pod + real MuJoCo <rangefinder> sensor).
+     - Articulated 2-Axis Stabilized Dual EO Zoom + LWIR Thermal Gimbal (Zenmuse style)
+       with 4 hourglass rubber dampers, curved CNC roll U-yoke, brushless motor drums,
+       finned rugged turret housing, stepped optical barrels & curved sapphire/gold lenses.
+  5. Navigation Sensors:
+     - Foldable carbon RTK-GNSS mast + lathe-revolved aerodynamic mushroom radome + LED ring
+     - Downward-facing dual-optic Laser Altimeter pod + real MuJoCo <rangefinder>.
   6. Communication & Safety:
-     - Rear Ad-hoc Mesh Radio transceiver + dual angled MIMO dipole antennas
-     - Side 4G/5G cellular telemetry module + paddle antenna
-     - Dedicated ADS-B In receiver module + vertical 1090 MHz stub antenna.
+     - Rear finned Ad-Hoc Mesh transceiver + gold SMA connectors + dual tapered MIMO dipoles
+     - Side 4G/5G cellular modem + aerodynamic paddle antenna
+     - Dedicated ADS-B In receiver module + vertical 1090 MHz coil-loaded whip antenna.
 """
 
 import math
@@ -34,10 +38,57 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from generate_uav_meshes import generate_all_uav_assets
+
 
 HFIELD_HALF_XY = 25.0
 HFIELD_MAX_Z = 7.2
 HFIELD_BASE_Z = 0.5
+
+MESH_NAMES = [
+    "chassis_plate_bot",
+    "chassis_plate_top",
+    "chassis_accent_trim",
+    "fuselage_side_cowls",
+    "avionics_rollcage",
+    "propeller_ccw",
+    "propeller_cw",
+    "prop_tip_ccw",
+    "prop_tip_cw",
+    "motor_mount_base",
+    "motor_stator",
+    "motor_bell",
+    "motor_spinner",
+    "folding_clamp",
+    "clamp_knob",
+    "esc_housing",
+    "esc_heatsink",
+    "px4_cube_case",
+    "px4_carrier",
+    "jetson_heatsink",
+    "jetson_fan_blades",
+    "jetson_fan_ring",
+    "rtk_dome",
+    "rtk_mast_base",
+    "battery_hardcase",
+    "battery_cables",
+    "mesh_radio_body",
+    "dipole_antenna",
+    "cellular_paddle",
+    "adsb_module",
+    "lidar_pod",
+    "gimbal_mount_plate",
+    "gimbal_damper",
+    "gimbal_roll_yoke",
+    "gimbal_motor_drum",
+    "gimbal_pitch_turret",
+    "eo_lens_barrel",
+    "eo_lens_glass",
+    "lwir_lens_barrel",
+    "lwir_lens_glass",
+    "skid_tjoint",
+    "skid_foot",
+]
 
 
 def raw_hillside_elevation(x: np.ndarray, y: np.ndarray) -> np.ndarray:
@@ -64,29 +115,6 @@ def eval_hillside_z(x, y):
     return norm * HFIELD_MAX_Z
 
 
-def generate_carbon_weave_texture(out_png: Path):
-    """Generate a realistic 2x2 twill carbon-fiber weave texture (256x256 RGB)."""
-    size = 256
-    img = np.zeros((size, size, 3), dtype=np.uint8)
-    cell = 8
-    for y in range(size):
-        for x in range(size):
-            gx = (x // cell) % 4
-            gy = (y // cell) % 4
-            phase = (gx + gy) % 4
-            lx = (x % cell) / cell
-            ly = (y % cell) / cell
-            if phase in (0, 1):
-                # Warp fiber sheen
-                val = 34 + int(22 * math.sin(math.pi * lx))
-            else:
-                # Weft fiber sheen
-                val = 22 + int(16 * math.sin(math.pi * ly))
-            img[y, x] = (val, val + 2, val + 5)
-    out_png.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(img, mode="RGB").save(out_png)
-
-
 def generate_hillside_heightfield_png(out_png: Path):
     xs = np.linspace(-HFIELD_HALF_XY, HFIELD_HALF_XY, 65)
     ys = np.linspace(-HFIELD_HALF_XY, HFIELD_HALF_XY, 65)
@@ -98,291 +126,386 @@ def generate_hillside_heightfield_png(out_png: Path):
     Image.fromarray(img_arr, mode="L").save(out_png)
 
 
+def mesh_assets_xml(scale: float) -> str:
+    sc = f"{scale:.4f} {scale:.4f} {scale:.4f}"
+    lines = [
+        f'    <mesh name="{name}" file="../assets/meshes/{name}.obj" scale="{sc}"/>'
+        for name in MESH_NAMES
+    ]
+    return "\n".join(lines)
+
+
 def uav_body_xml(idx: int, init_pos, accent_rgba: str, scale: float = 1.0, detailed: bool = True) -> str:
     """
-    Build a 1-to-1 Table-2-faithful industrial 650 mm, 4.50 kg Hill-Fire UAV MJCF body.
+    Build a 1-to-1 Table-3.1 industrial 650 mm, 4.50 kg Hill-Fire UAV MJCF body using CAD meshes.
 
     Mass budget (exact total = 4.50 kg):
       - Main chassis + avionics + battery + arms/motors/ESCs: 4.38 kg (main inertial)
       - Articulated 2-axis EO/LWIR gimbal roll+pitch bodies:  0.10 kg (0.04 + 0.06 kg)
       - 4 lightweight animated rotor blades:                  0.02 kg (4 x 0.005 kg)
-      Total = 4.50 kg, matching Report Table 2 exactly!
+      Total = 4.50 kg, matching Report Table 3.1 exactly!
     """
     s = scale
-    arm = 0.23 * s          # ±0.23 m -> diagonal wheelbase = 0.6505 m (650 mm!)
-    prop_r = 0.175 * s      # ~13.8 inch carbon propeller radius
+    arm = 0.23 * s          # ±0.23 m -> diagonal wheelbase = 0.6505 m (650 mm)
+    prop_r = 0.175 * s      # ~13.8 inch sculpted NACA carbon propeller radius
     px, py, pz = init_pos
 
-    # 8 octagonal CNC aluminum standoffs around the central frame
+    # 8 CNC aluminum standoffs + stainless hex socket cap bolts around central deck
     standoffs_xml = []
     for k in range(8):
         ang = math.radians(22.5 + 45.0 * k)
-        sx = 0.118 * s * math.cos(ang)
-        sy = 0.118 * s * math.sin(ang)
+        sx = 0.112 * s * math.cos(ang)
+        sy = 0.112 * s * math.sin(ang)
         standoffs_xml.append(
-            f'<geom type="cylinder" pos="{sx:.4f} {sy:.4f} {0.028*s:.4f}" '
-            f'size="{0.0055*s:.4f} {0.024*s:.4f}" material="cnc_alu" contype="0" conaffinity="0"/>'
+            f'<geom type="cylinder" pos="{sx:.4f} {sy:.4f} {0.027*s:.4f}" '
+            f'size="{0.0052*s:.4f} {0.022*s:.4f}" material="brushed_alu_mat" contype="0" conaffinity="0"/>'
+            f'<geom type="cylinder" pos="{sx:.4f} {sy:.4f} {0.058*s:.4f}" '
+            f'size="{0.0042*s:.4f} {0.0016*s:.4f}" material="cnc_alu" contype="0" conaffinity="0"/>'
         )
+    # 4 extra arm-lug clamp hex bolts on top deck
+    for deg in (45.0, 135.0, -135.0, -45.0):
+        rad = math.radians(deg)
+        for off in (-0.016, 0.016):
+            bx = (0.136 * math.cos(rad) - off * math.sin(rad)) * s
+            by = (0.136 * math.sin(rad) + off * math.cos(rad)) * s
+            standoffs_xml.append(
+                f'<geom type="cylinder" pos="{bx:.4f} {by:.4f} {0.058*s:.4f}" '
+                f'size="{0.0036*s:.4f} {0.0014*s:.4f}" material="cnc_alu" contype="0" conaffinity="0"/>'
+            )
 
-    # 4 X-configuration arms: Motor Mount + BLDC Bell + Finned 40A ESC + Tapered Carbon Propeller + LED
+    # 4 X-configuration arms: Carbon Boom + Folding Clamp + 40A ESC + Vented BLDC + Twisted NACA Prop
     arm_specs = [
-        ("fl", +arm, +arm, +45.0,  "0.08 0.92 0.28 1"),   # Front-Left (CCW, Green LED)
-        ("fr", +arm, -arm, -45.0,  "0.96 0.16 0.14 1"),   # Front-Right (CW, Red LED)
-        ("rl", -arm, +arm, +135.0, "0.18 0.62 1.00 1"),   # Rear-Left (CW, Blue LED)
-        ("rr", -arm, -arm, -135.0, "0.18 0.62 1.00 1"),   # Rear-Right (CCW, Blue LED)
+        ("fl", +arm, +arm, +45.0,  "ccw", "0.08 0.95 0.30 1"),   # Front-Left (CCW, Green LED)
+        ("fr", +arm, -arm, -45.0,  "cw",  "0.98 0.16 0.14 1"),   # Front-Right (CW, Red LED)
+        ("rl", -arm, +arm, +135.0, "cw",  "0.16 0.64 1.00 1"),   # Rear-Left (CW, Blue LED)
+        ("rr", -arm, -arm, -135.0, "ccw", "0.16 0.64 1.00 1"),   # Rear-Right (CCW, Blue LED)
     ]
 
     arms_xml = []
-    for tag, mx, my, deg, led_rgba in arm_specs:
-        # Arm clamp (folding mechanism at 38% radius) and arm-mounted 40A ESC (at 58% radius)
-        cx, cy = 0.42 * mx, 0.42 * my
-        ex, ey = 0.64 * mx, 0.64 * my
-        # Heatsink fins on 40A ESC (3 ribs)
-        esc_fins = ""
+    for tag, mx, my, deg, spin_tag, led_rgba in arm_specs:
+        rad = math.radians(deg)
+        ca, sa = math.cos(rad), math.sin(rad)
+        cx, cy = 0.44 * mx, 0.44 * my
+        ex, ey = 0.67 * mx, 0.67 * my
+        # Knurled locking knob protruding perpendicularly from the anodized red folding clamp
+        kx = cx - 0.018 * s * sa
+        ky = cy + 0.018 * s * ca
+
+        extra_arm = ""
         if detailed:
-            esc_fins = (
-                f'<geom type="box" pos="{ex:.4f} {ey:.4f} {0.036*s:.4f}" euler="0 0 {deg:.1f}" '
-                f'size="{0.024*s:.4f} {0.011*s:.4f} {0.003*s:.4f}" material="cnc_alu" contype="0" conaffinity="0"/>'
+            extra_arm = (
+                f'<!-- Knurled Quick-Release Clamp Locking Knob -->\n'
+                f'<geom type="mesh" mesh="clamp_knob" pos="{kx:.4f} {ky:.4f} {0.024*s:.4f}" euler="0 0 {deg:.1f}" '
+                f'material="brushed_alu_mat" contype="0" conaffinity="0"/>\n'
+                f'<!-- 7-Fin Extruded Aluminum ESC Heatsink -->\n'
+                f'<geom type="mesh" mesh="esc_heatsink" pos="{ex:.4f} {ey:.4f} {0.035*s:.4f}" euler="0 0 {deg:.1f}" '
+                f'material="brushed_alu_mat" contype="0" conaffinity="0"/>\n'
+                f'<!-- Braided Under-Arm 3-Phase Motor Cable Conduit -->\n'
+                f'<geom type="capsule" fromto="{0.44*mx:.4f} {0.44*my:.4f} {0.011*s:.4f} {0.93*mx:.4f} {0.93*my:.4f} {0.014*s:.4f}" '
+                f'size="{0.0028*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>\n'
+                f'<!-- ESC Telemetry Status LED -->\n'
+                f'<geom type="sphere" pos="{(ex - 0.016*s*sa):.4f} {(ey + 0.016*s*ca):.4f} {0.026*s:.4f}" '
+                f'size="{0.0028*s:.4f}" rgba="0.10 0.95 0.45 1" contype="0" conaffinity="0"/>\n'
             )
 
-        # Tapered multi-segment carbon propeller blade (inner thick root + outer swept tip)
         arms_xml.append(f"""
-        <!-- Arm {tag}: Carbon Boom, Folding Clamp, 40A ESC, BLDC Motor, Individual Thrust Site & Propeller -->
-        <geom name="uav{idx}_arm_{tag}" type="capsule" fromto="{0.28*mx:.4f} {0.28*my:.4f} {0.022*s:.4f} {mx:.4f} {my:.4f} {0.026*s:.4f}"
-              size="{0.0135*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- CNC Folding Arm Clamp -->
-        <geom type="box" pos="{cx:.4f} {cy:.4f} {0.023*s:.4f}" euler="0 0 {deg:.1f}"
-              size="{0.018*s:.4f} {0.019*s:.4f} {0.017*s:.4f}" material="cnc_red" contype="0" conaffinity="0"/>
-        <!-- Arm-Mounted 40A ESC Module with Aluminum Heatsink -->
-        <geom name="uav{idx}_esc_{tag}" type="box" pos="{ex:.4f} {ey:.4f} {0.024*s:.4f}" euler="0 0 {deg:.1f}"
-              size="{0.028*s:.4f} {0.014*s:.4f} {0.011*s:.4f}" material="esc_body" contype="0" conaffinity="0"/>
-        {esc_fins}
-        <!-- CNC Motor Mount Base -->
-        <geom type="cylinder" pos="{mx:.4f} {my:.4f} {0.026*s:.4f}" size="{0.030*s:.4f} {0.008*s:.4f}"
+        <!-- Arm {tag}: Carbon Boom, CNC Folding Clamp, 40A ESC, Vented BLDC Motor & Twisted NACA Propeller -->
+        <geom name="uav{idx}_arm_{tag}" type="capsule" fromto="{0.26*mx:.4f} {0.26*my:.4f} {0.023*s:.4f} {0.97*mx:.4f} {0.97*my:.4f} {0.025*s:.4f}"
+              size="{0.0125*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+        <!-- Anodized Red CNC Split-Collar Folding Arm Clamp -->
+        <geom type="mesh" mesh="folding_clamp" pos="{cx:.4f} {cy:.4f} {0.024*s:.4f}" euler="0 0 {deg:.1f}"
+              material="cnc_red" contype="0" conaffinity="0"/>
+        <!-- Contoured Arm-Mounted 40A FOC ESC Module -->
+        <geom name="uav{idx}_esc_{tag}" type="mesh" mesh="esc_housing" pos="{ex:.4f} {ey:.4f} {0.024*s:.4f}" euler="0 0 {deg:.1f}"
+              material="esc_body" contype="0" conaffinity="0"/>
+        {extra_arm}
+        <!-- Teardrop CNC Carbon/Alu Motor Mount Base -->
+        <geom type="mesh" mesh="motor_mount_base" pos="{mx:.4f} {my:.4f} {0.025*s:.4f}" euler="0 0 {deg:.1f}"
               material="carbon_weave" contype="0" conaffinity="0"/>
-        <!-- BLDC Stator & Copper Windings Ring -->
-        <geom type="cylinder" pos="{mx:.4f} {my:.4f} {0.042*s:.4f}" size="{0.026*s:.4f} {0.011*s:.4f}"
+        <!-- 12-Pole Corrugated Copper Stator Windings Core -->
+        <geom type="mesh" mesh="motor_stator" pos="{mx:.4f} {my:.4f} {0.032*s:.4f}"
               material="copper_coil" contype="0" conaffinity="0"/>
-        <!-- BLDC Outer Rotor Bell -->
-        <geom name="uav{idx}_motor_{tag}" type="cylinder" pos="{mx:.4f} {my:.4f} {0.052*s:.4f}" size="{0.028*s:.4f} {0.010*s:.4f}"
+        <!-- Vented Stepped CNC Gunmetal BLDC Outer Rotor Bell -->
+        <geom name="uav{idx}_motor_{tag}" type="mesh" mesh="motor_bell" pos="{mx:.4f} {my:.4f} {0.039*s:.4f}"
               material="gunmetal" contype="0" conaffinity="0"/>
-        <!-- Prop Hub Spinner Nut -->
-        <geom type="cylinder" pos="{mx:.4f} {my:.4f} {0.068*s:.4f}" size="{0.010*s:.4f} {0.007*s:.4f}"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <!-- Under-Motor Navigation LED -->
-        <geom type="sphere" pos="{mx:.4f} {my:.4f} {0.009*s:.4f}" size="{0.011*s:.4f}"
+        <!-- Faceted Conical CNC Silver Prop Spinner Nut + Collar -->
+        <geom type="mesh" mesh="motor_spinner" pos="{mx:.4f} {my:.4f} {0.064*s:.4f}"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <!-- Under-Motor Navigation LED Bezel & Glowing Lens -->
+        <geom type="cylinder" pos="{mx:.4f} {my:.4f} {0.014*s:.4f}" size="{0.0115*s:.4f} {0.0035*s:.4f}"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="sphere" pos="{mx:.4f} {my:.4f} {0.010*s:.4f}" size="{0.0092*s:.4f}"
               rgba="{led_rgba}" contype="0" conaffinity="0"/>
 
-        <!-- Exact Physical Thrust & Torque Application Site -->
+        <!-- Exact Physical Thrust & Reaction-Torque Application Site -->
         <site name="uav{idx}_motor_site_{tag}" pos="{mx:.4f} {my:.4f} {0.066*s:.4f}" size="0.01"/>
 
-        <!-- Animated Tapered Carbon-Fiber Propeller -->
-        <body name="uav{idx}_rotor_{tag}" pos="{mx:.4f} {my:.4f} {0.065*s:.4f}">
+        <!-- Animated Sculpted 3D Twisted NACA-2412 Carbon-Fiber Propeller -->
+        <body name="uav{idx}_rotor_{tag}" pos="{mx:.4f} {my:.4f} {0.062*s:.4f}">
           <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
           <joint name="uav{idx}_prop_jnt_{tag}" type="hinge" axis="0 0 1" damping="0.0"/>
-          <geom type="box" pos="0 0 0" size="{0.52*prop_r:.4f} {0.017*s:.4f} {0.0025*s:.4f}"
-                euler="5 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="{0.74*prop_r:.4f} 0 0" size="{0.26*prop_r:.4f} {0.011*s:.4f} {0.0020*s:.4f}"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <geom type="box" pos="{-0.74*prop_r:.4f} 0 0" size="{0.26*prop_r:.4f} {0.011*s:.4f} {0.0020*s:.4f}"
-                euler="8 0 0" material="prop_carbon" contype="0" conaffinity="0"/>
-          <!-- Safety Yellow Prop Tips -->
-          <geom type="box" pos="{0.97*prop_r:.4f} 0 0" size="{0.03*prop_r:.4f} {0.010*s:.4f} {0.0022*s:.4f}"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <geom type="box" pos="{-0.97*prop_r:.4f} 0 0" size="{0.03*prop_r:.4f} {0.010*s:.4f} {0.0022*s:.4f}"
-                rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
-          <!-- Subtle Spinning Motion-Blur Disc -->
-          <geom type="cylinder" size="{prop_r:.4f} {0.0015*s:.4f}" rgba="0.80 0.88 0.96 0.11" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="propeller_{spin_tag}" material="prop_carbon" contype="0" conaffinity="0"/>
+          <geom type="mesh" mesh="prop_tip_{spin_tag}" rgba="0.98 0.80 0.08 1" contype="0" conaffinity="0"/>
+          <!-- Twin CNC Folding Blade-Grip Pivot Bolts -->
+          <geom type="cylinder" pos="{0.016*s:.4f} 0 {0.006*s:.4f}" size="{0.0030*s:.4f} {0.0018*s:.4f}"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <geom type="cylinder" pos="{-0.016*s:.4f} 0 {0.006*s:.4f}" size="{0.0030*s:.4f} {0.0018*s:.4f}"
+                material="cnc_alu" contype="0" conaffinity="0"/>
+          <!-- Ultra-Subtle Spinning Rotor Sweep Disc -->
+          <geom type="cylinder" size="{prop_r:.4f} {0.0010*s:.4f}" rgba="0.82 0.90 0.98 0.065" contype="0" conaffinity="0"/>
         </body>""")
 
-    # Jetson Orin Nano finned heatsink ribs (5 parallel aluminum fins)
-    jetson_fins_xml = []
-    if detailed:
-        for fk in range(-2, 3):
-            jetson_fins_xml.append(
-                f'<geom type="box" pos="{-0.048*s:.4f} {(fk*0.011)*s:.4f} {0.089*s:.4f}" '
-                f'size="{0.034*s:.4f} {0.0025*s:.4f} {0.008*s:.4f}" material="gunmetal" contype="0" conaffinity="0"/>'
-            )
-
-    # 4 orange rubber vibration damper balls for Pixhawk/PX4 & 4 for 2-axis gimbal
+    # 4 orange anti-vibration damper grommets for Pixhawk/PX4 & 4 hourglass rubber dampers for Gimbal
     px4_dampers = []
     gimbal_dampers = []
     for dx in (-1, 1):
         for dy in (-1, 1):
             px4_dampers.append(
-                f'<geom type="sphere" pos="{(0.042 + dx*0.022)*s:.4f} {(dy*0.018)*s:.4f} {0.059*s:.4f}" '
-                f'size="{0.0065*s:.4f}" rgba="0.95 0.42 0.06 1" contype="0" conaffinity="0"/>'
+                f'<geom type="cylinder" pos="{(0.044 + dx*0.022)*s:.4f} {(dy*0.018)*s:.4f} {0.060*s:.4f}" '
+                f'size="{0.0055*s:.4f} {0.0040*s:.4f}" rgba="0.96 0.42 0.05 1" contype="0" conaffinity="0"/>'
             )
             gimbal_dampers.append(
-                f'<geom type="sphere" pos="{(0.115 + dx*0.024)*s:.4f} {(dy*0.024)*s:.4f} {-0.010*s:.4f}" '
-                f'size="{0.0075*s:.4f}" rgba="0.10 0.10 0.12 1" contype="0" conaffinity="0"/>'
+                f'<geom type="mesh" mesh="gimbal_damper" pos="{(0.122 + dx*0.022)*s:.4f} {(dy*0.022)*s:.4f} {-0.0105*s:.4f}" '
+                f'material="rubber_black" contype="0" conaffinity="0"/>'
             )
+
+    # 4-bar green SoC LED strip on battery rear face + 4 brass standoffs under Jetson PCB
+    batt_soc_leds = []
+    for bk in range(4):
+        by = (-0.015 + bk * 0.010) * s
+        batt_soc_leds.append(
+            f'<geom type="box" pos="{-0.1065*s:.4f} {by:.4f} {-0.036*s:.4f}" '
+            f'size="{0.0015*s:.4f} {0.0032*s:.4f} {0.0022*s:.4f}" rgba="0.12 0.96 0.36 1" contype="0" conaffinity="0"/>'
+        )
+
+    jetson_extras = ""
+    if detailed:
+        jetson_extras = f"""
+        <!-- Jetson I/O Metal Shield Block (Ethernet + Dual USB) & Corner Brass Standoffs -->
+        <geom type="box" pos="{-0.086*s:.4f} {0.012*s:.4f} {0.069*s:.4f}" size="{0.005*s:.4f} {0.012*s:.4f} {0.006*s:.4f}"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="{-0.014*s:.4f} {0.027*s:.4f} {0.061*s:.4f}" size="{0.0028*s:.4f} {0.0045*s:.4f}" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="{-0.014*s:.4f} {-0.027*s:.4f} {0.061*s:.4f}" size="{0.0028*s:.4f} {0.0045*s:.4f}" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="{-0.082*s:.4f} {0.027*s:.4f} {0.061*s:.4f}" size="{0.0028*s:.4f} {0.0045*s:.4f}" material="gold_lens" contype="0" conaffinity="0"/>
+        <geom type="cylinder" pos="{-0.082*s:.4f} {-0.027*s:.4f} {0.061*s:.4f}" size="{0.0028*s:.4f} {0.0045*s:.4f}" material="gold_lens" contype="0" conaffinity="0"/>
+        <!-- Protective Avionics Carbon Roll-Frame Arch -->
+        <geom type="mesh" mesh="avionics_rollcage" pos="0 0 0" material="gunmetal" contype="0" conaffinity="0"/>
+        <!-- Braided Silicone Battery Power Leads arching cleanly into Central PDB -->
+        <geom type="mesh" mesh="battery_cables" pos="0 0 0" material="rubber_black" contype="0" conaffinity="0"/>"""
 
     return f"""
     <body name="uav_{idx}" pos="{px:.3f} {py:.3f} {pz:.3f}">
       <freejoint name="uav{idx}_free"/>
-      <!-- Main structure + avionics + power mass = 4.38 kg (+ 0.10 kg gimbal + 0.02 kg rotors = 4.50 kg exact!) -->
+      <!-- Exact Table 3.1 Mass Budget: 4.38 kg chassis/avionics/battery + 0.10 kg gimbal + 0.02 kg rotors = 4.50 kg -->
       <inertial pos="0 0 0.01" mass="4.38" diaginertia="0.041 0.041 0.074"/>
-      <site name="uav{idx}_imu_site" pos="{0.042*s:.4f} 0 {0.074*s:.4f}" size="0.01"/>
-      <!-- Downward Laser Altimeter / Rangefinder Optical Site (-Z axis points downward -> rotate +180 deg around X) -->
+      <site name="uav{idx}_imu_site" pos="{0.044*s:.4f} 0 {0.079*s:.4f}" size="0.01"/>
+      <!-- Downward Laser Altimeter / Rangefinder Optical Site (-Z points downward) -->
       <site name="uav{idx}_lidar_site" pos="{0.045*s:.4f} {0.048*s:.4f} {-0.022*s:.4f}" euler="180 0 0" size="0.008"/>
 
       <!-- Clean Landing Collision Box matching Skid Bottom -->
       <geom name="uav{idx}_col" type="box" pos="0 0 {-0.068*s:.4f}" size="{0.15*s:.4f} {0.145*s:.4f} {0.108*s:.4f}"
             rgba="0 0 0 0" contype="1" conaffinity="1"/>
 
-      <!-- ==================== 1. CARBON-FIBER 650mm AIRFRAME & PDB ==================== -->
-      <geom name="uav{idx}_plate_bot" type="cylinder" pos="0 0 {0.002*s:.4f}" size="{0.132*s:.4f} {0.005*s:.4f}"
+      <!-- ==================== 1. CHAMFERED CNC 650mm CARBON AIRFRAME & PDB ==================== -->
+      <geom name="uav{idx}_plate_bot" type="mesh" mesh="chassis_plate_bot" pos="0 0 {0.002*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom name="uav{idx}_plate_top" type="cylinder" pos="0 0 {0.052*s:.4f}" size="{0.128*s:.4f} {0.005*s:.4f}"
+      <geom name="uav{idx}_plate_top" type="mesh" mesh="chassis_plate_top" pos="0 0 {0.052*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <!-- Central Power Distribution Board (PCB Green + Copper Pads) -->
-      <geom name="uav{idx}_pdb" type="box" pos="0 0 {0.015*s:.4f}" size="{0.068*s:.4f} {0.068*s:.4f} {0.004*s:.4f}"
-            material="pcb_green" contype="0" conaffinity="0"/>
-      <!-- Sleek Perimeter Accent Trim Ring (keeps woven carbon top plate visible!) -->
-      <geom name="uav{idx}_accent" type="cylinder" pos="0 0 {0.051*s:.4f}" size="{0.132*s:.4f} {0.0032*s:.4f}"
+      <!-- Sleek Chamfered Perimeter Accent Trim Bezel & Vented Inter-Deck Side Cowls -->
+      <geom name="uav{idx}_accent" type="mesh" mesh="chassis_accent_trim" pos="0 0 {0.049*s:.4f}"
             rgba="{accent_rgba}" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="fuselage_side_cowls" pos="0 0 0"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <!-- Central Power Distribution Board (Gold-Trace PCB Texture) -->
+      <geom name="uav{idx}_pdb" type="box" pos="0 0 {0.015*s:.4f}" size="{0.070*s:.4f} {0.068*s:.4f} {0.0038*s:.4f}"
+            material="pcb_trace_mat" contype="0" conaffinity="0"/>
       {''.join(standoffs_xml)}
 
       <!-- ==================== 2. FLIGHT CONTROLLER (PIXHAWK / PX4 CUBE) ==================== -->
       {''.join(px4_dampers)}
-      <geom name="uav{idx}_px4_carrier" type="box" pos="{0.042*s:.4f} 0 {0.066*s:.4f}"
-            size="{0.032*s:.4f} {0.025*s:.4f} {0.004*s:.4f}" material="pcb_blue" contype="0" conaffinity="0"/>
-      <geom name="uav{idx}_px4_cube" type="box" pos="{0.042*s:.4f} 0 {0.079*s:.4f}"
-            size="{0.022*s:.4f} {0.022*s:.4f} {0.011*s:.4f}" material="px4_case" contype="0" conaffinity="0"/>
-      <!-- PX4 Status LED Strip -->
-      <geom type="box" pos="{0.064*s:.4f} 0 {0.079*s:.4f}" size="{0.002*s:.4f} {0.010*s:.4f} {0.003*s:.4f}"
-            rgba="0.1 0.95 0.4 1" contype="0" conaffinity="0"/>
+      <geom name="uav{idx}_px4_carrier" type="mesh" mesh="px4_carrier" pos="{0.044*s:.4f} 0 {0.066*s:.4f}"
+            material="pcb_blue" contype="0" conaffinity="0"/>
+      <geom name="uav{idx}_px4_cube" type="mesh" mesh="px4_cube_case" pos="{0.044*s:.4f} 0 {0.080*s:.4f}"
+            material="px4_case" contype="0" conaffinity="0"/>
+      <!-- Signature Cube Orange Top Collar Accent + Front RGB Status LED -->
+      <geom type="box" pos="{0.044*s:.4f} 0 {0.0935*s:.4f}" size="{0.012*s:.4f} {0.012*s:.4f} {0.0008*s:.4f}"
+            rgba="0.96 0.44 0.06 1" contype="0" conaffinity="0"/>
+      <geom type="box" pos="{0.0665*s:.4f} 0 {0.080*s:.4f}" size="{0.0018*s:.4f} {0.009*s:.4f} {0.0028*s:.4f}"
+            rgba="0.10 0.96 0.45 1" contype="0" conaffinity="0"/>
 
       <!-- ==================== 3. EDGE AI COMPUTE (NVIDIA JETSON ORIN NANO) ==================== -->
-      <geom name="uav{idx}_jetson_pcb" type="box" pos="{-0.048*s:.4f} 0 {0.066*s:.4f}"
-            size="{0.040*s:.4f} {0.032*s:.4f} {0.005*s:.4f}" material="pcb_green" contype="0" conaffinity="0"/>
-      <geom name="uav{idx}_jetson_heatsink" type="box" pos="{-0.048*s:.4f} 0 {0.078*s:.4f}"
-            size="{0.036*s:.4f} {0.028*s:.4f} {0.008*s:.4f}" material="gunmetal" contype="0" conaffinity="0"/>
-      <!-- NVIDIA Green Accent Badge + Cooling Fan Hub -->
-      <geom type="cylinder" pos="{-0.048*s:.4f} 0 {0.095*s:.4f}" size="{0.016*s:.4f} {0.003*s:.4f}"
-            rgba="0.46 0.73 0.00 1" contype="0" conaffinity="0"/>
-      {''.join(jetson_fins_xml)}
+      <geom name="uav{idx}_jetson_pcb" type="box" pos="{-0.048*s:.4f} 0 {0.065*s:.4f}"
+            size="{0.041*s:.4f} {0.033*s:.4f} {0.0035*s:.4f}" material="pcb_trace_mat" contype="0" conaffinity="0"/>
+      <geom name="uav{idx}_jetson_heatsink" type="mesh" mesh="jetson_heatsink" pos="{-0.048*s:.4f} 0 {0.074*s:.4f}"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <!-- 7-Blade Recessed Axial Fan + Hollow NVIDIA-Green Shroud Ring -->
+      <geom type="mesh" mesh="jetson_fan_blades" pos="{-0.048*s:.4f} 0 {0.081*s:.4f}"
+            material="prop_carbon" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="jetson_fan_ring" pos="{-0.048*s:.4f} 0 {0.087*s:.4f}"
+            rgba="0.46 0.78 0.00 1" contype="0" conaffinity="0"/>
+      {jetson_extras}
 
       <!-- ==================== 4. NAVIGATION SENSORS (RTK-GNSS + LASER ALTIMETER) ==================== -->
-      <!-- Foldable Carbon RTK-GNSS Mast + Dual-Band White Mushroom Dome -->
-      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.062*s:.4f}" size="{0.011*s:.4f} {0.009*s:.4f}"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.118*s:.4f}" size="{0.005*s:.4f} {0.052*s:.4f}"
+      <!-- Foldable CNC Mast Hinge + Carbon Rod + Lathe-Revolved RTK-GNSS Radome + Cyan Lock Ring -->
+      <geom type="mesh" mesh="rtk_mast_base" pos="{0.012*s:.4f} {0.068*s:.4f} {0.056*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.118*s:.4f}" size="{0.0046*s:.4f} {0.048*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom name="uav{idx}_rtk_dome" type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.174*s:.4f}"
-            size="{0.034*s:.4f} {0.012*s:.4f}" rgba="0.95 0.96 0.98 1" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.163*s:.4f}" size="{0.035*s:.4f} {0.003*s:.4f}"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <!-- Downward-Facing Laser Altimeter / LiDAR Rangefinder Pod (Underside Right) -->
-      <geom name="uav{idx}_lidar_pod" type="box" pos="{0.045*s:.4f} {0.052*s:.4f} {-0.014*s:.4f}"
-            size="{0.018*s:.4f} {0.014*s:.4f} {0.011*s:.4f}" material="gunmetal" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="{0.045*s:.4f} {0.046*s:.4f} {-0.025*s:.4f}" size="{0.005*s:.4f} {0.003*s:.4f}"
-            rgba="0.80 0.08 0.15 1" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="{0.045*s:.4f} {0.058*s:.4f} {-0.025*s:.4f}" size="{0.005*s:.4f} {0.003*s:.4f}"
-            rgba="0.12 0.15 0.20 1" contype="0" conaffinity="0"/>
+      <geom name="uav{idx}_rtk_dome" type="mesh" mesh="rtk_dome" pos="{0.012*s:.4f} {0.068*s:.4f} {0.172*s:.4f}"
+            material="rtk_white" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.173*s:.4f}" size="{0.0362*s:.4f} {0.0010*s:.4f}"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.163*s:.4f}" size="{0.0335*s:.4f} {0.0022*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.012*s:.4f} {0.068*s:.4f} {0.166*s:.4f}" size="{0.0358*s:.4f} {0.0014*s:.4f}"
+            rgba="0.06 0.88 1.00 1" contype="0" conaffinity="0"/>
+
+      <!-- Downward Dual-Optic Laser Altimeter / LiDAR Rangefinder Pod -->
+      <geom name="uav{idx}_lidar_pod" type="mesh" mesh="lidar_pod" pos="{0.045*s:.4f} {0.052*s:.4f} {-0.013*s:.4f}"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.045*s:.4f} {0.046*s:.4f} {-0.0245*s:.4f}" size="{0.0052*s:.4f} {0.0032*s:.4f}"
+            rgba="0.88 0.08 0.14 1" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.045*s:.4f} {0.058*s:.4f} {-0.0245*s:.4f}" size="{0.0052*s:.4f} {0.0032*s:.4f}"
+            material="eo_sapphire" contype="0" conaffinity="0"/>
 
       <!-- ==================== 5. COMMS & SAFETY (AD-HOC MESH + 4G/5G + ADS-B IN) ==================== -->
-      <!-- Rear Ad-Hoc Mesh Radio Transceiver + Dual Angled MIMO Dipole Antennas -->
-      <geom name="uav{idx}_mesh_radio" type="box" pos="{-0.108*s:.4f} 0 {0.028*s:.4f}"
-            size="{0.022*s:.4f} {0.032*s:.4f} {0.013*s:.4f}" material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{-0.122*s:.4f} {0.020*s:.4f} {0.036*s:.4f} {-0.155*s:.4f} {0.055*s:.4f} {0.125*s:.4f}"
-            size="{0.0045*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{-0.122*s:.4f} {-0.020*s:.4f} {0.036*s:.4f} {-0.155*s:.4f} {-0.055*s:.4f} {0.125*s:.4f}"
-            size="{0.0045*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
-
-      <!-- Side 4G/5G Cellular Telemetry Modem + Flat Paddle Antenna -->
-      <geom name="uav{idx}_cellular_mod" type="box" pos="{0.010*s:.4f} {-0.088*s:.4f} {0.028*s:.4f}"
-            size="{0.024*s:.4f} {0.014*s:.4f} {0.012*s:.4f}" material="gunmetal" contype="0" conaffinity="0"/>
-      <geom type="box" pos="{0.010*s:.4f} {-0.105*s:.4f} {0.068*s:.4f}" size="{0.012*s:.4f} {0.003*s:.4f} {0.032*s:.4f}"
+      <!-- Rear Finned Tactical Ad-Hoc Mesh Radio + Gold SMA Nuts + Dual Angled MIMO Dipoles -->
+      <geom name="uav{idx}_mesh_radio" type="mesh" mesh="mesh_radio_body" pos="{-0.106*s:.4f} 0 {0.028*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{-0.118*s:.4f} {0.020*s:.4f} {0.042*s:.4f}" size="{0.0048*s:.4f} {0.0045*s:.4f}"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{-0.118*s:.4f} {-0.020*s:.4f} {0.042*s:.4f}" size="{0.0048*s:.4f} {0.0045*s:.4f}"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="dipole_antenna" pos="{-0.118*s:.4f} {0.020*s:.4f} {0.045*s:.4f}" euler="-22 -20 0"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="dipole_antenna" pos="{-0.118*s:.4f} {-0.020*s:.4f} {0.045*s:.4f}" euler="22 -20 0"
             material="rubber_black" contype="0" conaffinity="0"/>
 
-      <!-- Dedicated ADS-B In Receiver Module + Vertical 1090 MHz Brass/Gold Stub Antenna -->
-      <geom name="uav{idx}_adsb_rx" type="box" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.065*s:.4f}"
-            size="{0.016*s:.4f} {0.014*s:.4f} {0.008*s:.4f}" material="cnc_red" contype="0" conaffinity="0"/>
-      <geom type="cylinder" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.108*s:.4f}" size="{0.0035*s:.4f} {0.036*s:.4f}"
+      <!-- Side 4G/5G Cellular Telemetry Modem + Gold SMA + Sculpted Aerodynamic Paddle -->
+      <geom name="uav{idx}_cellular_mod" type="mesh" mesh="lidar_pod" pos="{0.010*s:.4f} {-0.088*s:.4f} {0.028*s:.4f}"
+            material="gunmetal" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.010*s:.4f} {-0.105*s:.4f} {0.036*s:.4f}" size="{0.0045*s:.4f} {0.005*s:.4f}"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="cellular_paddle" pos="{0.010*s:.4f} {-0.105*s:.4f} {0.039*s:.4f}"
+            material="rubber_black" contype="0" conaffinity="0"/>
+
+      <!-- Dedicated ADS-B In Receiver Module + Gold SMA + 1090 MHz Coil-Loaded Whip -->
+      <geom name="uav{idx}_adsb_rx" type="mesh" mesh="adsb_module" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.064*s:.4f}"
+            material="cnc_red" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.074*s:.4f}" size="{0.0048*s:.4f} {0.0040*s:.4f}"
+            material="gold_lens" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.095*s:.4f}" size="{0.0052*s:.4f} {0.0095*s:.4f}"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="cylinder" pos="{0.072*s:.4f} {-0.052*s:.4f} {0.118*s:.4f}" size="{0.0024*s:.4f} {0.036*s:.4f}"
             material="gold_lens" contype="0" conaffinity="0"/>
 
-      <!-- ==================== 6. FIREPROOF 6S 16,000 mAh LiPo BATTERY PACK ==================== -->
+      <!-- ==================== 6. RUGGED FIREPROOF 6S 16,000 mAh SMART LiPo PACK ==================== -->
       <!-- Underside Carbon Battery Tray -->
-      <geom type="box" pos="{-0.022*s:.4f} 0 {-0.012*s:.4f}" size="{0.088*s:.4f} {0.048*s:.4f} {0.004*s:.4f}"
+      <geom type="box" pos="{-0.020*s:.4f} 0 {-0.010*s:.4f}" size="{0.088*s:.4f} {0.048*s:.4f} {0.0038*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
-      <!-- Fireproof Hard-Shell Orange-Red Enclosure + Black Retention Straps + Safety Latches -->
-      <geom name="uav{idx}_batt" type="box" pos="{-0.022*s:.4f} 0 {-0.048*s:.4f}"
-            size="{0.084*s:.4f} {0.045*s:.4f} {0.032*s:.4f}" material="fireproof_case" contype="0" conaffinity="0"/>
-      <geom type="box" pos="{-0.055*s:.4f} 0 {-0.048*s:.4f}" size="{0.011*s:.4f} {0.0475*s:.4f} {0.034*s:.4f}"
+      <!-- Chamfered Ribbed Fireproof Aerospace Hard-Case + Tactical Velcro Straps + CNC Buckles -->
+      <geom name="uav{idx}_batt" type="mesh" mesh="battery_hardcase" pos="{-0.020*s:.4f} 0 {-0.046*s:.4f}"
+            material="fireproof_case" contype="0" conaffinity="0"/>
+      <geom type="box" pos="{-0.054*s:.4f} 0 {-0.046*s:.4f}" size="{0.0115*s:.4f} {0.0478*s:.4f} {0.0338*s:.4f}"
             material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="box" pos="{0.012*s:.4f} 0 {-0.048*s:.4f}" size="{0.011*s:.4f} {0.0475*s:.4f} {0.034*s:.4f}"
+      <geom type="box" pos="{0.014*s:.4f} 0 {-0.046*s:.4f}" size="{0.0115*s:.4f} {0.0478*s:.4f} {0.0338*s:.4f}"
             material="rubber_black" contype="0" conaffinity="0"/>
-      <!-- Metallic Latch & XT90 Power Connector -->
-      <geom type="box" pos="{-0.108*s:.4f} 0 {-0.048*s:.4f}" size="{0.005*s:.4f} {0.018*s:.4f} {0.014*s:.4f}"
-            material="cnc_alu" contype="0" conaffinity="0"/>
-      <geom type="box" pos="{-0.075*s:.4f} {0.048*s:.4f} {-0.026*s:.4f}" size="{0.009*s:.4f} {0.007*s:.4f} {0.006*s:.4f}"
+      <geom type="box" pos="{-0.054*s:.4f} {-0.0485*s:.4f} {-0.046*s:.4f}" size="{0.013*s:.4f} {0.0025*s:.4f} {0.011*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="{0.014*s:.4f} {-0.0485*s:.4f} {-0.046*s:.4f}" size="{0.013*s:.4f} {0.0025*s:.4f} {0.011*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <!-- Rear Quick-Release CNC Latch + 4-Bar Green SoC LED Gauge + Yellow XT90-S Connector -->
+      <geom type="box" pos="{-0.106*s:.4f} 0 {-0.054*s:.4f}" size="{0.0045*s:.4f} {0.020*s:.4f} {0.011*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      {''.join(batt_soc_leds)}
+      <geom type="box" pos="{-0.075*s:.4f} {0.048*s:.4f} {-0.026*s:.4f}" size="{0.0095*s:.4f} {0.0072*s:.4f} {0.0062*s:.4f}"
             rgba="0.96 0.80 0.05 1" contype="0" conaffinity="0"/>
 
-      <!-- ==================== 7. ARTICULATED 2-AXIS DUAL EO / LWIR THERMAL GIMBAL ==================== -->
-      <!-- Front Gimbal Vibration Isolator Plate + 4 Rubber Balls -->
-      <geom type="box" pos="{0.115*s:.4f} 0 {-0.002*s:.4f}" size="{0.034*s:.4f} {0.034*s:.4f} {0.004*s:.4f}"
+      <!-- ==================== 7. ARTICULATED 2-AXIS DUAL EO ZOOM / LWIR THERMAL GIMBAL ==================== -->
+      <!-- Chamfered Carbon Vibration-Isolation Plates + 4 Hourglass Rubber Damper Balls -->
+      <geom type="mesh" mesh="gimbal_mount_plate" pos="{0.122*s:.4f} 0 {-0.002*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
       {''.join(gimbal_dampers)}
-      <geom type="box" pos="{0.115*s:.4f} 0 {-0.018*s:.4f}" size="{0.032*s:.4f} {0.032*s:.4f} {0.004*s:.4f}"
+      <geom type="mesh" mesh="gimbal_mount_plate" pos="{0.122*s:.4f} 0 {-0.019*s:.4f}"
             material="carbon_weave" contype="0" conaffinity="0"/>
 
       <!-- Gimbal Roll Axis Body -->
-      <body name="uav{idx}_gimbal_roll" pos="{0.115*s:.4f} 0 {-0.038*s:.4f}">
+      <body name="uav{idx}_gimbal_roll" pos="{0.122*s:.4f} 0 {-0.036*s:.4f}">
         <inertial pos="0 0 0" mass="0.04" diaginertia="2e-4 2e-4 2e-4"/>
         <joint name="uav{idx}_gimbal_roll_jnt" type="hinge" axis="1 0 0" range="-0.55 0.55" damping="0.02" armature="0.005"/>
-        <!-- Roll Motor + L-Shaped CNC Yoke -->
-        <geom type="cylinder" pos="{-0.024*s:.4f} 0 0" euler="0 90 0" size="{0.013*s:.4f} {0.009*s:.4f}"
+        <!-- Rear Brushless Roll Motor Drum + Curved CNC Aluminum Roll U-Yoke + Pitch Motor Caps -->
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="{-0.024*s:.4f} 0 {0.002*s:.4f}"
               material="gunmetal" contype="0" conaffinity="0"/>
-        <geom type="box" pos="{-0.008*s:.4f} {0.036*s:.4f} {-0.012*s:.4f}" size="{0.010*s:.4f} {0.005*s:.4f} {0.022*s:.4f}"
-              material="cnc_alu" contype="0" conaffinity="0"/>
-        <geom type="box" pos="{-0.008*s:.4f} {-0.036*s:.4f} {-0.012*s:.4f}" size="{0.010*s:.4f} {0.005*s:.4f} {0.022*s:.4f}"
-              material="cnc_alu" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_roll_yoke" pos="0 0 0"
+              material="brushed_alu_mat" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="{0.008*s:.4f} {0.043*s:.4f} {-0.024*s:.4f}" euler="0 0 90"
+              material="gunmetal" contype="0" conaffinity="0"/>
+        <geom type="mesh" mesh="gimbal_motor_drum" pos="{0.008*s:.4f} {-0.043*s:.4f} {-0.024*s:.4f}" euler="0 0 -90"
+              material="gunmetal" contype="0" conaffinity="0"/>
 
-        <!-- Gimbal Pitch Axis Body: Dual EO Zoom + LWIR Thermal Camera Turret -->
+        <!-- Gimbal Pitch Axis Body: Sculpted Aerospace Dual EO Zoom + LWIR Thermal Turret -->
         <body name="uav{idx}_gimbal_pitch" pos="{0.008*s:.4f} 0 {-0.024*s:.4f}">
           <inertial pos="0 0 0" mass="0.06" diaginertia="3e-4 3e-4 3e-4"/>
           <joint name="uav{idx}_gimbal_pitch_jnt" type="hinge" axis="0 1 0" range="-0.35 1.35" damping="0.02" armature="0.005"/>
-          <!-- Main Rugged Dual-Sensor Housing -->
-          <geom name="uav{idx}_cam_body" type="box" pos="0 0 0" size="{0.032*s:.4f} {0.036*s:.4f} {0.024*s:.4f}"
+          <geom name="uav{idx}_cam_body" type="mesh" mesh="gimbal_pitch_turret" pos="0 0 0"
                 material="gunmetal" contype="0" conaffinity="0"/>
-          <!-- EO Optical Zoom Barrel + Sapphire Lens (Left Side) -->
-          <geom type="cylinder" pos="{0.034*s:.4f} {0.016*s:.4f} 0" euler="0 90 0"
-                size="{0.017*s:.4f} {0.012*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-          <geom name="uav{idx}_eo_lens" type="cylinder" pos="{0.045*s:.4f} {0.016*s:.4f} 0" euler="0 90 0"
-                size="{0.013*s:.4f} {0.003*s:.4f}" material="eo_sapphire" contype="0" conaffinity="0"/>
-          <!-- LWIR Thermal Barrel + Gold Germanium Lens (Right Side) -->
-          <geom type="cylinder" pos="{0.034*s:.4f} {-0.016*s:.4f} 0" euler="0 90 0"
-                size="{0.015*s:.4f} {0.010*s:.4f}" material="cnc_red" contype="0" conaffinity="0"/>
-          <geom name="uav{idx}_lwir_lens" type="cylinder" pos="{0.044*s:.4f} {-0.016*s:.4f} 0" euler="0 90 0"
-                size="{0.011*s:.4f} {0.003*s:.4f}" material="gold_lens" contype="0" conaffinity="0"/>
+          <!-- EO Optical Zoom Stepped Barrel + Curved Anti-Reflective Sapphire Lens (Left) -->
+          <geom type="mesh" mesh="eo_lens_barrel" pos="{0.031*s:.4f} {0.0165*s:.4f} 0"
+                material="carbon_weave" contype="0" conaffinity="0"/>
+          <geom name="uav{idx}_eo_lens" type="mesh" mesh="eo_lens_glass" pos="{0.031*s:.4f} {0.0165*s:.4f} 0"
+                material="eo_sapphire" contype="0" conaffinity="0"/>
+          <!-- LWIR Thermal Stepped Barrel + Curved Gold Germanium Lens (Right) -->
+          <geom type="mesh" mesh="lwir_lens_barrel" pos="{0.031*s:.4f} {-0.0165*s:.4f} 0"
+                material="cnc_red" contype="0" conaffinity="0"/>
+          <geom name="uav{idx}_lwir_lens" type="mesh" mesh="lwir_lens_glass" pos="{0.031*s:.4f} {-0.0165*s:.4f} 0"
+                material="gold_lens" contype="0" conaffinity="0"/>
         </body>
       </body>
 
       <!-- ==================== 8. REINFORCED CARBON T-SKID LANDING GEAR ==================== -->
-      <!-- Left Skid -->
-      <geom type="capsule" fromto="{-0.068*s:.4f} {0.082*s:.4f} {0.002*s:.4f} {-0.095*s:.4f} {0.132*s:.4f} {-0.162*s:.4f}"
-            size="{0.0075*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{0.068*s:.4f} {0.082*s:.4f} {0.002*s:.4f} {0.095*s:.4f} {0.132*s:.4f} {-0.162*s:.4f}"
-            size="{0.0075*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <!-- Left Skid Assembly: Upper CNC Mounts, Legs, Cross-Brace, CNC T-Joints & Ribbed Rubber Feet -->
+      <geom type="box" pos="{-0.068*s:.4f} {0.082*s:.4f} {-0.003*s:.4f}" size="{0.012*s:.4f} {0.011*s:.4f} {0.008*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="{0.068*s:.4f} {0.082*s:.4f} {-0.003*s:.4f}" size="{0.012*s:.4f} {0.011*s:.4f} {0.008*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{-0.068*s:.4f} {0.082*s:.4f} {0.000*s:.4f} {-0.098*s:.4f} {0.132*s:.4f} {-0.162*s:.4f}"
+            size="{0.0072*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{0.068*s:.4f} {0.082*s:.4f} {0.000*s:.4f} {0.098*s:.4f} {0.132*s:.4f} {-0.162*s:.4f}"
+            size="{0.0072*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{-0.084*s:.4f} {0.109*s:.4f} {-0.086*s:.4f} {0.084*s:.4f} {0.109*s:.4f} {-0.086*s:.4f}"
+            size="{0.0044*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
       <geom type="capsule" fromto="{-0.165*s:.4f} {0.132*s:.4f} {-0.165*s:.4f} {0.165*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0095*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{-0.168*s:.4f} {0.132*s:.4f} {-0.165*s:.4f} {-0.135*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0125*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{0.135*s:.4f} {0.132*s:.4f} {-0.165*s:.4f} {0.168*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0125*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
-      <!-- Right Skid -->
-      <geom type="capsule" fromto="{-0.068*s:.4f} {-0.082*s:.4f} {0.002*s:.4f} {-0.095*s:.4f} {-0.132*s:.4f} {-0.162*s:.4f}"
-            size="{0.0075*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{0.068*s:.4f} {-0.082*s:.4f} {0.002*s:.4f} {0.095*s:.4f} {-0.132*s:.4f} {-0.162*s:.4f}"
-            size="{0.0075*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+            size="{0.0092*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="{-0.098*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="{0.098*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="{0.164*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="{-0.164*s:.4f} {0.132*s:.4f} {-0.165*s:.4f}" euler="0 0 180"
+            material="rubber_black" contype="0" conaffinity="0"/>
+
+      <!-- Right Skid Assembly -->
+      <geom type="box" pos="{-0.068*s:.4f} {-0.082*s:.4f} {-0.003*s:.4f}" size="{0.012*s:.4f} {0.011*s:.4f} {0.008*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="box" pos="{0.068*s:.4f} {-0.082*s:.4f} {-0.003*s:.4f}" size="{0.012*s:.4f} {0.011*s:.4f} {0.008*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{-0.068*s:.4f} {-0.082*s:.4f} {0.000*s:.4f} {-0.098*s:.4f} {-0.132*s:.4f} {-0.162*s:.4f}"
+            size="{0.0072*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{0.068*s:.4f} {-0.082*s:.4f} {0.000*s:.4f} {0.098*s:.4f} {-0.132*s:.4f} {-0.162*s:.4f}"
+            size="{0.0072*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="capsule" fromto="{-0.084*s:.4f} {-0.109*s:.4f} {-0.086*s:.4f} {0.084*s:.4f} {-0.109*s:.4f} {-0.086*s:.4f}"
+            size="{0.0044*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
       <geom type="capsule" fromto="{-0.165*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f} {0.165*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0095*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{-0.168*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f} {-0.135*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0125*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
-      <geom type="capsule" fromto="{0.135*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f} {0.168*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
-            size="{0.0125*s:.4f}" material="rubber_black" contype="0" conaffinity="0"/>
+            size="{0.0092*s:.4f}" material="carbon_weave" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="{-0.098*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_tjoint" pos="{0.098*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
+            material="brushed_alu_mat" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="{0.164*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}"
+            material="rubber_black" contype="0" conaffinity="0"/>
+      <geom type="mesh" mesh="skid_foot" pos="{-0.164*s:.4f} {-0.132*s:.4f} {-0.165*s:.4f}" euler="0 0 180"
+            material="rubber_black" contype="0" conaffinity="0"/>
       {''.join(arms_xml)}
     </body>"""
 
@@ -404,7 +527,7 @@ def uav_actuators_xml(idx: int) -> str:
 
 
 def uav_sensors_xml(idx: int) -> str:
-    """Real MuJoCo <sensor> suite matching Table 2: 9-DOF IMU, RTK-GNSS Pose, Laser Altimeter."""
+    """Real MuJoCo <sensor> suite matching Table 3.1: 9-DOF IMU, RTK-GNSS Pose, Laser Altimeter."""
     return f"""
     <accelerometer name="uav{idx}_acc"   site="uav{idx}_imu_site"/>
     <gyro          name="uav{idx}_gyro"  site="uav{idx}_imu_site"/>
@@ -416,20 +539,24 @@ def uav_sensors_xml(idx: int) -> str:
 
 COMMON_ASSETS_AND_MATERIALS = """
     <texture name="carbon_tex" type="2d" file="../assets/carbon_weave.png"/>
-    <material name="carbon_weave"   texture="carbon_tex" texrepeat="6 6" specular="0.45" shininess="0.6" reflectance="0.05"/>
-    <material name="prop_carbon"    rgba="0.11 0.12 0.14 1" specular="0.35" shininess="0.5"/>
-    <material name="gunmetal"       rgba="0.20 0.22 0.26 1" specular="0.60" shininess="0.7"/>
-    <material name="cnc_alu"        rgba="0.78 0.81 0.85 1" specular="0.80" shininess="0.85"/>
-    <material name="cnc_red"        rgba="0.75 0.14 0.14 1" specular="0.65" shininess="0.7"/>
-    <material name="copper_coil"    rgba="0.76 0.42 0.18 1" specular="0.70" shininess="0.7"/>
-    <material name="esc_body"       rgba="0.14 0.16 0.20 1" specular="0.30" shininess="0.4"/>
-    <material name="pcb_green"      rgba="0.08 0.42 0.22 1" specular="0.35" shininess="0.5"/>
-    <material name="pcb_blue"       rgba="0.08 0.26 0.56 1" specular="0.35" shininess="0.5"/>
-    <material name="px4_case"       rgba="0.16 0.17 0.19 1" specular="0.45" shininess="0.6"/>
-    <material name="fireproof_case" rgba="0.90 0.32 0.06 1" specular="0.30" shininess="0.4"/>
-    <material name="rubber_black"   rgba="0.09 0.09 0.10 1" specular="0.12" shininess="0.15"/>
-    <material name="eo_sapphire"    rgba="0.10 0.44 0.88 1" specular="0.95" shininess="0.95" reflectance="0.25"/>
-    <material name="gold_lens"      rgba="0.88 0.68 0.20 1" specular="0.95" shininess="0.95" reflectance="0.25"/>
+    <texture name="alu_tex"    type="2d" file="../assets/brushed_alu.png"/>
+    <texture name="pcb_tex"    type="2d" file="../assets/pcb_trace.png"/>
+    <material name="carbon_weave"    texture="carbon_tex" texrepeat="2 2" specular="0.55" shininess="0.72" reflectance="0.06"/>
+    <material name="brushed_alu_mat" texture="alu_tex"    texrepeat="2 2" specular="0.70" shininess="0.74" reflectance="0.16"/>
+    <material name="pcb_trace_mat"   texture="pcb_tex"    texrepeat="2 2" specular="0.40" shininess="0.55"/>
+    <material name="prop_carbon"     rgba="0.10 0.11 0.13 1" specular="0.52" shininess="0.72" reflectance="0.05"/>
+    <material name="gunmetal"        rgba="0.18 0.20 0.24 1" specular="0.72" shininess="0.80" reflectance="0.10"/>
+    <material name="cnc_alu"         rgba="0.64 0.68 0.73 1" specular="0.78" shininess="0.82" reflectance="0.16"/>
+    <material name="cnc_red"         rgba="0.76 0.12 0.13 1" specular="0.72" shininess="0.78" reflectance="0.10"/>
+    <material name="copper_coil"     rgba="0.82 0.45 0.18 1" specular="0.82" shininess="0.82" reflectance="0.12"/>
+    <material name="esc_body"        rgba="0.12 0.14 0.18 1" specular="0.40" shininess="0.55"/>
+    <material name="pcb_blue"        rgba="0.06 0.22 0.52 1" specular="0.42" shininess="0.55"/>
+    <material name="px4_case"        rgba="0.14 0.15 0.18 1" specular="0.58" shininess="0.70"/>
+    <material name="rtk_white"       rgba="0.83 0.86 0.90 1" specular="0.42" shininess="0.62" reflectance="0.04"/>
+    <material name="fireproof_case"  rgba="0.90 0.31 0.05 1" specular="0.38" shininess="0.52"/>
+    <material name="rubber_black"    rgba="0.08 0.08 0.09 1" specular="0.14" shininess="0.18"/>
+    <material name="eo_sapphire"     rgba="0.08 0.42 0.92 1" specular="0.98" shininess="0.98" reflectance="0.32"/>
+    <material name="gold_lens"       rgba="0.90 0.70 0.18 1" specular="0.98" shininess="0.98" reflectance="0.32"/>
 """
 
 
@@ -437,22 +564,25 @@ def write_single_uav_scene(out_xml: Path):
     xml = f"""<mujoco model="hk_hillfire_uav_single">
   <option timestep="0.005" gravity="0 0 -9.81" integrator="RK4"/>
   <visual>
-    <global offwidth="1920" offheight="1080"/>
-    <quality shadowsize="4096"/>
-    <headlight ambient="0.38 0.40 0.44" diffuse="0.58 0.58 0.60" specular="0.22 0.22 0.22"/>
-    <rgba haze="0.12 0.18 0.28 1"/>
+    <global offwidth="1920" offheight="1080" fovy="40"/>
+    <quality shadowsize="4096" offsamples="8"/>
+    <headlight ambient="0.30 0.33 0.38" diffuse="0.48 0.50 0.54" specular="0.22 0.22 0.24"/>
+    <rgba haze="0.08 0.12 0.19 1"/>
   </visual>
 
   <asset>
-    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.18 0.28 0.42" rgb2="0.05 0.09 0.16" width="512" height="512"/>
-    <texture name="blue_grid" type="2d" builtin="checker" rgb1="0.16 0.28 0.42" rgb2="0.23 0.37 0.53" width="512" height="512" mark="edge" markrgb="0.45 0.58 0.72"/>
-    <material name="ground_mat" texture="blue_grid" texrepeat="16 16" reflectance="0.16" specular="0.25"/>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.14 0.21 0.32" rgb2="0.04 0.06 0.11" width="512" height="512"/>
+    <texture name="slate_grid" type="2d" builtin="checker" rgb1="0.12 0.18 0.26" rgb2="0.16 0.23 0.33" width="512" height="512" mark="edge" markrgb="0.28 0.40 0.54"/>
+    <material name="ground_mat" texture="slate_grid" texrepeat="18 18" reflectance="0.18" specular="0.30" shininess="0.4"/>
     {COMMON_ASSETS_AND_MATERIALS}
+    {mesh_assets_xml(1.0)}
   </asset>
 
   <worldbody>
-    <light name="sun_key" directional="true" pos="4 -5 9" dir="-0.35 0.4 -0.85" diffuse="0.92 0.92 0.90" specular="0.40 0.40 0.40" castshadow="true"/>
-    <light name="rim_fill" directional="true" pos="-5 6 5" dir="0.5 -0.5 -0.5" diffuse="0.32 0.38 0.48" castshadow="false"/>
+    <!-- 3-Point Aerospace Studio Lighting Rig -->
+    <light name="sun_key"   directional="true" pos="4 -5 9"  dir="-0.40 0.45 -0.80" diffuse="0.96 0.94 0.90" specular="0.52 0.52 0.50" castshadow="true"/>
+    <light name="rim_cool"  directional="true" pos="-5 6 5"  dir="0.52 -0.52 -0.42" diffuse="0.38 0.48 0.62" specular="0.45 0.52 0.62" castshadow="false"/>
+    <light name="under_fill" directional="true" pos="2 3 -2" dir="-0.25 -0.35 0.70" diffuse="0.22 0.24 0.28" specular="0.08 0.08 0.10" castshadow="false"/>
 
     <geom name="floor" type="plane" size="30 30 0.1" material="ground_mat" contype="1" conaffinity="1"/>
 
@@ -468,7 +598,7 @@ def write_single_uav_scene(out_xml: Path):
     <!-- Takeoff Pad -->
     <geom name="home_pad" type="cylinder" pos="-1.2 0.0 0.01" size="0.45 0.01" rgba="0.14 0.18 0.24 1" contype="0" conaffinity="0"/>
 
-    {uav_body_xml(0, (-1.2, 0.0, 0.18), "0.12 0.47 0.71 1", scale=1.0, detailed=True)}
+    {uav_body_xml(0, (-1.2, 0.0, 0.18), "0.12 0.56 0.88 1", scale=1.0, detailed=True)}
   </worldbody>
 
   <actuator>
@@ -492,10 +622,10 @@ def write_swarm_hillside_scene(out_xml: Path):
         (-13.0,  14.0),
     ]
     accents = [
-        "0.12 0.47 0.71 1",
+        "0.12 0.56 0.88 1",
         "0.95 0.50 0.08 1",
-        "0.17 0.68 0.24 1",
-        "0.58 0.38 0.78 1",
+        "0.17 0.72 0.28 1",
+        "0.62 0.40 0.84 1",
     ]
     bodies, acts, sens = [], [], []
     for i, ((ix, iy), col) in enumerate(zip(init_xy, accents)):
@@ -510,7 +640,7 @@ def write_swarm_hillside_scene(out_xml: Path):
   <option timestep="0.005" gravity="0 0 -9.81" integrator="RK4"/>
   <visual>
     <global offwidth="1920" offheight="1080"/>
-    <quality shadowsize="4096"/>
+    <quality shadowsize="4096" offsamples="4"/>
     <headlight ambient="0.36 0.40 0.44" diffuse="0.58 0.58 0.56" specular="0.18 0.18 0.18"/>
     <rgba haze="0.55 0.68 0.82 1"/>
   </visual>
@@ -521,11 +651,12 @@ def write_swarm_hillside_scene(out_xml: Path):
     <material name="hill_mat" texture="hill_tex" texrepeat="24 24" reflectance="0.04" specular="0.10" shininess="0.12"/>
     <hfield name="hk_ridge" file="../assets/hk_hillside_hfield.png" size="{HFIELD_HALF_XY} {HFIELD_HALF_XY} {HFIELD_MAX_Z} {HFIELD_BASE_Z}"/>
     {COMMON_ASSETS_AND_MATERIALS}
+    {mesh_assets_xml(1.75)}
   </asset>
 
   <worldbody>
-    <light name="sun_hk" directional="true" pos="22 -24 38" dir="-0.45 0.48 -0.75" diffuse="0.95 0.92 0.86" specular="0.25 0.25 0.25" castshadow="true"/>
-    <light name="sky_fill" directional="true" pos="-20 20 25" dir="0.5 -0.5 -0.6" diffuse="0.25 0.30 0.38" castshadow="false"/>
+    <light name="sun_hk" directional="true" pos="22 -24 38" dir="-0.45 0.48 -0.75" diffuse="0.95 0.92 0.86" specular="0.28 0.28 0.28" castshadow="true"/>
+    <light name="sky_fill" directional="true" pos="-20 20 25" dir="0.5 -0.5 -0.6" diffuse="0.28 0.32 0.40" castshadow="false"/>
 
     <geom name="terrain" type="hfield" hfield="hk_ridge" pos="0 0 0" material="hill_mat" contype="1" conaffinity="1"/>
 
@@ -554,11 +685,11 @@ def write_swarm_hillside_scene(out_xml: Path):
 
 def build_all():
     base = Path(__file__).resolve().parent
-    generate_carbon_weave_texture(base / "assets" / "carbon_weave.png")
+    generate_all_uav_assets(base / "assets")
     generate_hillside_heightfield_png(base / "assets" / "hk_hillside_hfield.png")
     write_single_uav_scene(base / "models" / "uav_single_scene.xml")
     write_swarm_hillside_scene(base / "models" / "swarm_hillside_scene.xml")
-    print("Built 1-to-1 Table 2 industrial MJCF assets and models in:", base)
+    print("Built high-detail CAD-mesh 1-to-1 Table 3.1 MJCF assets and models in:", base)
 
 
 if __name__ == "__main__":

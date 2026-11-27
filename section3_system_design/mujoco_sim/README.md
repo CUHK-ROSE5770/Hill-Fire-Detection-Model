@@ -2,21 +2,21 @@
 
 Full 6-DOF rigid-body physics simulations built in **MuJoCo 3.17** (200 Hz RK4 integration) for the **ROSE5770 Mini-Project** (*Cooperative Multi-UAV Swarm System for Early Hill Fire Detection and Perimeter Tracking in Hong Kong Country Parks*).
 
-## Custom 1-to-1 MJCF Models (`build_mjcf.py`)
+## Custom 1-to-1 CAD-Mesh MJCF Models (`generate_uav_meshes.py`, `build_mjcf.py`)
 
-Every hardware module listed in Report **Table 2** is explicitly modeled in 3D geometry, individual actuation, and MuJoCo `<sensor>` blocks:
+Every hardware module listed in Report **Table 3.1** is modeled with **42 procedural aerospace-CAD Wavefront `.obj` meshes** (explicit smooth/creased vertex normals + UV coordinates, `assets/meshes/`), 3 high-resolution procedural textures (`carbon_weave.png`, `brushed_alu.png`, `pcb_trace.png`), individual motor actuation, and real MuJoCo `<sensor>` blocks:
 
 1. **`models/uav_single_scene.xml`** — Custom **4.50 kg, 650 mm woven carbon-fiber X4 Hill-Fire UAV** (`4.38 kg` frame/avionics/battery + `0.10 kg` articulated 2-axis gimbal + `0.02 kg` rotors = `4.50 kg` exact):
-   - **Airframe & Power**: Woven carbon octagonal plates (`assets/carbon_weave.png`), 8 CNC standoffs, central green PDB, CNC red arm-folding clamps, 4 arm-mounted finned **40A ESCs**, 4 **BLDC motors** driven by **4 individual motor-site thrust+reaction-torque actuators (`0–24 N`)**, tapered carbon propellers with safety-yellow tips, fireproof hard-shell **6S 16,000 mAh LiPo** with straps & XT90 port, and carbon T-skid landing gear.
-   - **Avionics & Sensors**: Anti-vibration damped **Pixhawk / PX4 Cube** (9-DOF IMU + baro), **NVIDIA Jetson Orin Nano** (finned aluminum heatsink + green fan), **articulated 2-axis stabilized EO + LWIR thermal gimbal** (`roll`/`pitch` servo joints), **RTK-GNSS mast**, **downward Laser Altimeter pod** with real MuJoCo `<rangefinder>` sensor, **Ad-hoc Mesh radio + dual MIMO antennas**, **4G/5G cellular paddle**, and **ADS-B In receiver + 1090 MHz stub**.
-2. **`models/swarm_hillside_scene.xml`** — **4 full-physics 6-DOF UAVs** over a 3D Hong Kong Country Park `<hfield>` mountain ridge (`assets/hk_hillside_hfield.png`) with valley battery-swap helipad, draped dynamic 3D fire rings, rising smoke puffs, glowing 3D flight trails, and ground-projected sensor FOV rings.
+   - **Airframe & Power**: Chamfered octagonal carbon-fiber decks with 4 flared X-arm root lugs, vented louvered inter-deck side cowlings, 8 CNC aluminum standoffs + hex cap bolts, gold-trace central PDB, anodized red CNC split-collar folding clamps + knurled locking knobs, 4 contoured **40A FOC ESCs** with 7-fin aluminum heatsinks, 4 vented **BLDC motors** with 12-pole notched copper stators driven by **4 individual motor-site thrust+reaction-torque actuators (`0–24 N`)**, sculpted **3D twisted NACA-2412 scimitar carbon propellers** with conforming yellow wingtips, rugged ribbed fireproof **6S 16,000 mAh LiPo** with straps, 4-bar SoC gauge, XT90 & braided power cables, and carbon T-skid landing gear with CNC T-joints, cross-braces & ribbed rubber feet.
+   - **Avionics & Sensors**: Beveled **Pixhawk / PX4 Cube** on orange dampers + carrier connectors, **NVIDIA Jetson Orin Nano** (11-fin carved heatsink + 7-blade recessed axial fan + NVIDIA-green shroud ring), **Zenmuse-style articulated 2-axis stabilized EO + LWIR thermal gimbal** (hourglass dampers, curved CNC U-yoke, finned turret, stepped barrels & curved sapphire/gold optics), **lathe-revolved RTK-GNSS radome** with cyan lock ring, **dual-optic Laser Altimeter pod** (`<rangefinder>`), **finned Ad-Hoc Mesh radio + dual tapered MIMO dipoles**, **4G/5G aerodynamic paddle**, and **ADS-B In receiver + 1090 MHz coil-loaded whip**.
+2. **`models/swarm_hillside_scene.xml`** — **4 full-physics 6-DOF UAVs** (sharing all 42 scaled CAD meshes) over a 3D Hong Kong Country Park `<hfield>` mountain ridge (`assets/hk_hillside_hfield.png`) with valley battery-swap helipad, draped dynamic 3D fire rings, rising smoke puffs, glowing 3D flight trails, and ground-projected sensor FOV rings.
 
 ## Generated High-Resolution Outputs (`outputs/`)
 
-- `mujoco_uav_annotated_blueprint.png` — **1-to-1 Table 2 Hardware Callout Blueprint** (front & rear 3/4 views with exact 3D-to-2D projected callouts for every hardware module).
-- `mujoco_uav_closeup.png` — 1920×1080 studio hero close-up of the industrial 4.50 kg Hill-Fire UAV.
+- `mujoco_uav_annotated_blueprint.png` — **1-to-1 Table 3.1 Hardware Callout Blueprint** (front & rear 3/4 views with exact 3D-to-2D projected callouts for every hardware module).
+- `mujoco_uav_closeup.png` — 1920×1080 studio hero close-up of the CAD-mesh industrial 4.50 kg Hill-Fire UAV.
 - `mujoco_single_showcase.png` & `mujoco_single_demo.mp4` — Smooth S-curve obstacle avoidance (`RMSE = 0.322 m`) + sudden 10 m/s crosswind gust rejection (`peak drift = 0.193 m`, `peak tilt = 14.89° ≤ ±15°`, active 2-axis gimbal stabilization, live laser altimeter `<rangefinder>` mean error `0.040 m`).
-- `mujoco_swarm_showcase.png` & `mujoco_swarm_demo.mp4` — 4-UAV decentralized hillside patrol, APF fire-perimeter ring tracking, and `UAV-2` tangent RTH descent with 3-UAV self-healing (`0 collisions`, min spacing `4.28 m` scaled / `42.8 m` full-scale equivalent).
+- `mujoco_swarm_showcase.png` & `mujoco_swarm_demo.mp4` — 4-UAV decentralized hillside patrol, APF fire-perimeter ring tracking, and `UAV-2` tangent RTH descent with 3-UAV self-healing (`0 collisions`, min spacing `4.25 m` scaled / `42.5 m` full-scale equivalent).
 - `mujoco_metrics.json` — Verified physics and sensor telemetry metrics.
 
 ## Setup & Running Locally (macOS / Linux)
