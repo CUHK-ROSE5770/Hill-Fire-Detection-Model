@@ -37,6 +37,9 @@ cd section3_system_design/integration
 
 # Render 720p 30 FPS closed-loop First-Person View (FPV) gimbal mission video + storyboard
 ../mujoco_sim/.venv/bin/python render_fpv_mission.py
+
+# Render 23s 720p 30 FPS unified multi-camera Director's Cut (4-UAV Overview <-> Live UAV-3 FPV + PiP)
+../mujoco_sim/.venv/bin/python render_hybrid_director_cut.py
 ```
 
 ## Verified End-to-End Metrics (`outputs/integration_metrics.json`)
@@ -58,3 +61,5 @@ cd section3_system_design/integration
 - `section4_observations_replay.jsonl` — Exact Section 4 `infer.py` JSONL observation stream round-trip.
 - `fpv_end_to_end_demo.mp4` — 1280×720 @ 30 FPS closed-loop FPV EO/LWIR gimbal video driven live by Section 4 `v8n_aug.onnx` (mean 5.36 ms / 186.7 FPS, 91.7% post-confirm live detection rate), Ironbow LWIR PiP, `ConfirmationGate`, Section 3 Ray–DEM HK WGS-84 lock, autonomous fire intercept & wind-prioritized orbit.
 - `fpv_storyboard_keyframes.png` & `fpv_mission_log.json` — 4-stage keyframe storyboard sheet and verified frame-by-frame telemetry log.
+- `hybrid_swarm_fpv_demo.mp4` — **Unified 5-Act Multi-Camera Director's Cut** (1280×720 @ 30 FPS, 22.9 s) seamlessly switching between 4-UAV hillside swarm aerial overview (with live UAV-3 FPV+ONNX PiP) and full-screen UAV-3 EO/LWIR FPV gimbal (`v8n_aug.onnx` 161.2 FPS, 0.45 m Ray–DEM lock, UAV-2 tangent RTH & 3-UAV self-healing, min separation **44.3 m**, **0 collisions**).
+- `hybrid_director_storyboard.png` & `hybrid_mission_log.json` — 6-frame director storyboard and verified telemetry log.
