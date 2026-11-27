@@ -26,6 +26,7 @@ from run_mujoco_demos import (
     fire_ellipse_mj,
     get_uav_state,
     spin_propellers,
+    update_fire_light,
 )
 
 
@@ -138,6 +139,7 @@ def run_interactive_swarm(base_dir: Path):
                     if len(trails[i]) > 80:
                         trails[i].pop(0)
             with viewer.lock():
+                update_fire_light(model, min(t, 24.0))
                 viewer.user_scn.ngeom = 0
                 draw_hillside_fire_and_fovs(viewer.user_scn, min(t, 24.0), positions, states, trails)
             viewer.sync()

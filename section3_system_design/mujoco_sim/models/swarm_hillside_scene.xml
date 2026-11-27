@@ -3,14 +3,18 @@
   <visual>
     <global offwidth="1920" offheight="1080"/>
     <quality shadowsize="4096" offsamples="4"/>
-    <headlight ambient="0.36 0.40 0.44" diffuse="0.58 0.58 0.56" specular="0.18 0.18 0.18"/>
-    <rgba haze="0.55 0.68 0.82 1"/>
+    <headlight ambient="0.24 0.25 0.28" diffuse="0.42 0.42 0.44" specular="0.14 0.14 0.14"/>
+    <rgba haze="0.42 0.48 0.58 1"/>
   </visual>
 
   <asset>
-    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.46 0.66 0.86" rgb2="0.16 0.26 0.42" width="512" height="512"/>
-    <texture name="hill_tex" type="2d" builtin="checker" rgb1="0.22 0.42 0.24" rgb2="0.26 0.48 0.27" width="512" height="512" mark="edge" markrgb="0.18 0.34 0.19"/>
-    <material name="hill_mat" texture="hill_tex" texrepeat="24 24" reflectance="0.04" specular="0.10" shininess="0.12"/>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.48 0.60 0.74" rgb2="0.14 0.19 0.30" width="512" height="512"/>
+    <texture name="hill_tex" type="2d" file="../assets/hk_terrain_tex.png"/>
+    <material name="hill_mat" texture="hill_tex" texrepeat="1 1" reflectance="0.02" specular="0.06" shininess="0.08"/>
+    <material name="tree_bark"       rgba="0.24 0.18 0.13 1" specular="0.05" shininess="0.05"/>
+    <material name="tree_leaf_dark"  rgba="0.14 0.25 0.13 1" specular="0.08" shininess="0.10"/>
+    <material name="tree_leaf_olive" rgba="0.20 0.31 0.15 1" specular="0.08" shininess="0.10"/>
+    <material name="tree_leaf_dry"   rgba="0.30 0.33 0.17 1" specular="0.08" shininess="0.10"/>
     <hfield name="hk_ridge" file="../assets/hk_hillside_hfield.png" size="25.0 25.0 7.2 0.5"/>
     
     <texture name="carbon_tex" type="2d" file="../assets/carbon_weave.png"/>
@@ -75,13 +79,180 @@
     <mesh name="lwir_lens_glass" file="../assets/meshes/lwir_lens_glass.obj" scale="1.7500 1.7500 1.7500"/>
     <mesh name="skid_tjoint" file="../assets/meshes/skid_tjoint.obj" scale="1.7500 1.7500 1.7500"/>
     <mesh name="skid_foot" file="../assets/meshes/skid_foot.obj" scale="1.7500 1.7500 1.7500"/>
+    <mesh name="tree_trunk_s"  file="../assets/meshes/tree_trunk.obj"  scale="0.72 0.72 0.75"/>
+    <mesh name="tree_canopy_s" file="../assets/meshes/tree_canopy.obj" scale="0.78 0.78 0.78"/>
+    <mesh name="tree_trunk_m"  file="../assets/meshes/tree_trunk.obj"  scale="1.00 1.00 1.05"/>
+    <mesh name="tree_canopy_m" file="../assets/meshes/tree_canopy.obj" scale="1.05 1.05 1.05"/>
+    <mesh name="tree_trunk_l"  file="../assets/meshes/tree_trunk.obj"  scale="1.28 1.28 1.38"/>
+    <mesh name="tree_canopy_l" file="../assets/meshes/tree_canopy.obj" scale="1.32 1.32 1.35"/>
   </asset>
 
   <worldbody>
-    <light name="sun_hk" directional="true" pos="22 -24 38" dir="-0.45 0.48 -0.75" diffuse="0.95 0.92 0.86" specular="0.28 0.28 0.28" castshadow="true"/>
+    <!-- Late-Afternoon Hong Kong Golden-Hour Sun + Cool Sky Fill + Subtle Upward Fire-Bounce Fill Light -->
+    <light name="sun_hk" directional="true" pos="26 -22 30" dir="-0.55 0.45 -0.68" diffuse="0.90 0.85 0.76" specular="0.24 0.22 0.20" castshadow="true"/>
     <light name="sky_fill" directional="true" pos="-20 20 25" dir="0.5 -0.5 -0.6" diffuse="0.28 0.32 0.40" castshadow="false"/>
+    <light name="fire_point_light" directional="true" pos="7.0 7.5 8.78" dir="-0.20 -0.20 0.92"
+           diffuse="0.30 0.11 0.02" specular="0.16 0.06 0.01" castshadow="false"/>
 
     <geom name="terrain" type="hfield" hfield="hk_ridge" pos="0 0 0" material="hill_mat" contype="1" conaffinity="1"/>
+
+    <!-- Natural 3D Hong Kong Country Park Hillside Trees & Scrub -->
+    <geom type="mesh" mesh="tree_trunk_m" pos="12.87 2.30 6.18" euler="0 0 87.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="12.87 2.30 6.18" euler="0 0 87.8" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-7.45 -8.16 2.56" euler="0 0 140.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-7.45 -8.16 2.56" euler="0 0 140.5" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="13.56 -18.41 2.24" euler="0 0 134.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="13.56 -18.41 2.24" euler="0 0 134.5" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="13.11 11.64 5.55" euler="0 0 217.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="13.11 11.64 5.55" euler="0 0 217.4" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-16.62 -6.31 1.38" euler="0 0 313.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-16.62 -6.31 1.38" euler="0 0 313.5" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="21.52 9.32 3.88" euler="0 0 57.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="21.52 9.32 3.88" euler="0 0 57.9" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="17.03 -15.21 2.81" euler="0 0 122.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="17.03 -15.21 2.81" euler="0 0 122.2" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-6.60 -5.03 3.54" euler="0 0 41.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-6.60 -5.03 3.54" euler="0 0 41.8" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-14.15 11.47 4.76" euler="0 0 27.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-14.15 11.47 4.76" euler="0 0 27.3" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-4.83 -22.37 0.71" euler="0 0 166.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-4.83 -22.37 0.71" euler="0 0 166.2" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="14.04 -13.22 3.56" euler="0 0 292.0" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="14.04 -13.22 3.56" euler="0 0 292.0" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-10.42 13.52 5.50" euler="0 0 159.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-10.42 13.52 5.50" euler="0 0 159.1" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="7.69 21.34 3.93" euler="0 0 74.7" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="7.69 21.34 3.93" euler="0 0 74.7" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="5.90 -18.76 1.87" euler="0 0 167.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="5.90 -18.76 1.87" euler="0 0 167.4" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-17.68 -2.50 1.96" euler="0 0 25.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-17.68 -2.50 1.96" euler="0 0 25.6" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-1.26 17.40 5.45" euler="0 0 277.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-1.26 17.40 5.45" euler="0 0 277.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-0.45 -10.87 3.20" euler="0 0 51.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-0.45 -10.87 3.20" euler="0 0 51.1" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="14.30 -15.74 2.90" euler="0 0 233.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="14.30 -15.74 2.90" euler="0 0 233.5" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="16.31 -10.83 3.82" euler="0 0 270.7" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="16.31 -10.83 3.82" euler="0 0 270.7" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="7.92 -3.07 6.17" euler="0 0 342.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="7.92 -3.07 6.17" euler="0 0 342.4" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="19.62 11.57 4.23" euler="0 0 281.7" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="19.62 11.57 4.23" euler="0 0 281.7" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="8.28 11.60 6.26" euler="0 0 109.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="8.28 11.60 6.26" euler="0 0 109.8" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="15.09 -21.14 1.59" euler="0 0 87.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="15.09 -21.14 1.59" euler="0 0 87.2" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-8.25 17.14 5.14" euler="0 0 199.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-8.25 17.14 5.14" euler="0 0 199.5" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="7.98 0.30 6.66" euler="0 0 168.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="7.98 0.30 6.66" euler="0 0 168.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-2.20 1.72 6.21" euler="0 0 311.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-2.20 1.72 6.21" euler="0 0 311.4" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="15.39 19.71 3.68" euler="0 0 287.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="15.39 19.71 3.68" euler="0 0 287.4" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-20.25 -9.76 0.53" euler="0 0 108.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-20.25 -9.76 0.53" euler="0 0 108.8" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-17.05 21.06 2.61" euler="0 0 306.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-17.05 21.06 2.61" euler="0 0 306.6" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-3.03 -19.02 1.16" euler="0 0 140.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-3.03 -19.02 1.16" euler="0 0 140.5" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-13.32 -5.33 2.11" euler="0 0 165.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-13.32 -5.33 2.11" euler="0 0 165.2" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="22.19 -2.91 3.25" euler="0 0 23.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="22.19 -2.91 3.25" euler="0 0 23.6" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-6.20 -1.43 4.65" euler="0 0 113.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-6.20 -1.43 4.65" euler="0 0 113.2" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-19.00 10.38 3.34" euler="0 0 196.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-19.00 10.38 3.34" euler="0 0 196.3" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="14.97 8.06 5.58" euler="0 0 23.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="14.97 8.06 5.58" euler="0 0 23.3" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="7.95 -15.54 2.92" euler="0 0 57.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="7.95 -15.54 2.92" euler="0 0 57.1" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="6.28 13.02 6.19" euler="0 0 359.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="6.28 13.02 6.19" euler="0 0 359.9" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-16.79 13.45 3.89" euler="0 0 302.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-16.79 13.45 3.89" euler="0 0 302.4" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="21.89 -11.10 2.63" euler="0 0 292.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="21.89 -11.10 2.63" euler="0 0 292.5" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="8.54 -20.47 1.59" euler="0 0 28.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="8.54 -20.47 1.59" euler="0 0 28.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-12.79 16.96 4.42" euler="0 0 308.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-12.79 16.96 4.42" euler="0 0 308.9" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="16.23 -4.98 4.80" euler="0 0 290.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="16.23 -4.98 4.80" euler="0 0 290.8" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="11.47 5.54 6.44" euler="0 0 204.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="11.47 5.54 6.44" euler="0 0 204.9" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="0.63 1.11 6.47" euler="0 0 205.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="0.63 1.11 6.47" euler="0 0 205.6" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="21.70 -21.05 1.42" euler="0 0 306.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="21.70 -21.05 1.42" euler="0 0 306.4" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="17.75 -2.75 4.64" euler="0 0 251.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="17.75 -2.75 4.64" euler="0 0 251.9" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="2.41 -7.45 4.65" euler="0 0 82.0" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="2.41 -7.45 4.65" euler="0 0 82.0" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-3.98 10.50 6.71" euler="0 0 300.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-3.98 10.50 6.71" euler="0 0 300.1" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="11.17 -20.26 1.75" euler="0 0 330.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="11.17 -20.26 1.75" euler="0 0 330.6" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-8.23 8.70 6.15" euler="0 0 146.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-8.23 8.70 6.15" euler="0 0 146.5" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="3.98 -1.02 6.40" euler="0 0 239.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="3.98 -1.02 6.40" euler="0 0 239.3" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-10.47 -14.39 0.92" euler="0 0 140.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-10.47 -14.39 0.92" euler="0 0 140.6" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-8.96 -4.31 3.24" euler="0 0 117.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-8.96 -4.31 3.24" euler="0 0 117.8" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="19.07 -9.83 3.44" euler="0 0 254.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="19.07 -9.83 3.44" euler="0 0 254.2" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-4.68 -12.86 2.03" euler="0 0 181.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-4.68 -12.86 2.03" euler="0 0 181.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="19.47 5.39 4.48" euler="0 0 207.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="19.47 5.39 4.48" euler="0 0 207.5" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="9.59 -17.22 2.51" euler="0 0 203.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="9.59 -17.22 2.51" euler="0 0 203.4" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="3.13 17.17 5.38" euler="0 0 71.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="3.13 17.17 5.38" euler="0 0 71.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-5.03 16.30 5.65" euler="0 0 347.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-5.03 16.30 5.65" euler="0 0 347.8" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-18.29 -8.09 0.89" euler="0 0 297.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-18.29 -8.09 0.89" euler="0 0 297.3" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-22.29 -10.72 0.36" euler="0 0 180.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-22.29 -10.72 0.36" euler="0 0 180.3" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-3.77 -7.74 3.40" euler="0 0 3.5" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-3.77 -7.74 3.40" euler="0 0 3.5" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-0.08 14.21 6.26" euler="0 0 293.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-0.08 14.21 6.26" euler="0 0 293.1" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-18.64 -11.39 0.42" euler="0 0 159.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-18.64 -11.39 0.42" euler="0 0 159.4" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-3.84 -3.53 4.56" euler="0 0 133.7" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-3.84 -3.53 4.56" euler="0 0 133.7" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="10.65 1.69 6.53" euler="0 0 38.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="10.65 1.69 6.53" euler="0 0 38.8" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-21.75 17.49 2.06" euler="0 0 70.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-21.75 17.49 2.06" euler="0 0 70.9" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-19.64 0.02 2.07" euler="0 0 359.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-19.64 0.02 2.07" euler="0 0 359.8" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="18.55 -21.99 1.40" euler="0 0 136.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="18.55 -21.99 1.40" euler="0 0 136.6" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="-8.61 -10.60 1.81" euler="0 0 26.4" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="-8.61 -10.60 1.81" euler="0 0 26.4" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="14.28 22.22 3.24" euler="0 0 32.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="14.28 22.22 3.24" euler="0 0 32.8" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-5.91 -9.88 2.45" euler="0 0 180.6" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-5.91 -9.88 2.45" euler="0 0 180.6" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="20.71 14.74 3.71" euler="0 0 164.1" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="20.71 14.74 3.71" euler="0 0 164.1" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="1.26 -15.68 2.22" euler="0 0 209.2" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="1.26 -15.68 2.22" euler="0 0 209.2" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="20.59 -7.09 3.38" euler="0 0 120.8" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="20.59 -7.09 3.38" euler="0 0 120.8" material="tree_leaf_dark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_m" pos="8.61 -12.17 3.95" euler="0 0 106.7" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_m" pos="8.61 -12.17 3.95" euler="0 0 106.7" material="tree_leaf_olive" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_l" pos="-3.31 20.14 4.60" euler="0 0 342.3" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_l" pos="-3.31 20.14 4.60" euler="0 0 342.3" material="tree_leaf_dry" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_trunk_s" pos="-7.75 12.38 6.10" euler="0 0 77.9" material="tree_bark" contype="0" conaffinity="0"/>
+    <geom type="mesh" mesh="tree_canopy_s" pos="-7.75 12.38 6.10" euler="0 0 77.9" material="tree_leaf_dark" contype="0" conaffinity="0"/>
 
     <geom name="swap_pad_base" type="cylinder" pos="-19.0 -19.0 0.180" size="2.4 0.18"
           rgba="0.16 0.20 0.26 1" contype="1" conaffinity="1"/>

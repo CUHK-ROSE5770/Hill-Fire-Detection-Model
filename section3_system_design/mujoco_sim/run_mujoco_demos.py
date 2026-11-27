@@ -25,7 +25,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import mujoco
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 from build_mjcf import build_all, eval_hillside_z
 
@@ -163,7 +163,7 @@ def spin_propellers(model, data, n_uav: int, t: float):
 # -----------------------------
 # MuJoCo OpenGL Overlay Helpers
 # -----------------------------
-def add_line_geom(scn, p1: np.ndarray, p2: np.ndarray, width: float, rgba):
+def add_line_geom(scn, p1: np.ndarray, p2: np.ndarray, width: float, rgba, emission: float = 0.0):
     if scn.ngeom >= scn.maxgeom:
         return
     g = scn.geoms[scn.ngeom]
@@ -172,10 +172,13 @@ def add_line_geom(scn, p1: np.ndarray, p2: np.ndarray, width: float, rgba):
         np.zeros(3), np.eye(3).flatten(), np.array(rgba, dtype=np.float32)
     )
     mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, width, p1.astype(np.float64), p2.astype(np.float64))
+    g.emission = float(emission)
+    g.specular = 0.0
+    g.shininess = 0.0
     scn.ngeom += 1
 
 
-def add_sphere_geom(scn, pos: np.ndarray, radius: float, rgba):
+def add_sphere_geom(scn, pos: np.ndarray, radius: float, rgba, emission: float = 0.0):
     if scn.ngeom >= scn.maxgeom:
         return
     g = scn.geoms[scn.ngeom]
@@ -183,16 +186,95 @@ def add_sphere_geom(scn, pos: np.ndarray, radius: float, rgba):
         g, mujoco.mjtGeom.mjGEOM_SPHERE, np.array([radius, 0.0, 0.0], dtype=np.float64),
         pos.astype(np.float64), np.eye(3).flatten(), np.array(rgba, dtype=np.float32)
     )
+    g.emission = float(emission)
+    g.specular = 0.0
+    g.shininess = 0.0
+    g.reflectance = 0.0
     scn.ngeom += 1
 
 
-def draw_trail_in_scene(scn, pts: list, width: float, rgb):
+def add_oriented_ellipsoid(scn, pos: np.ndarray, radii, rot_mat: np.ndarray, rgba, emission: float = 0.0):
+    if scn.ngeom >= scn.maxgeom:
+        return
+    g = scn.geoms[scn.ngeom]
+    mujoco.mjv_initGeom(
+        g, mujoco.mjtGeom.mjGEOM_ELLIPSOID, np.asarray(radii, dtype=np.float64),
+        np.asarray(pos, dtype=np.float64), np.asarray(rot_mat, dtype=np.float64).flatten(),
+        np.asarray(rgba, dtype=np.float32)
+    )
+    g.emission = float(emission)
+    g.specular = 0.0
+    g.shininess = 0.0
+    g.reflectance = 0.0
+    scn.ngeom += 1
+
+
+def draw_trail_in_scene(scn, pts: list, width: float, rgb, emission: float = 0.55):
     if len(pts) < 2:
         return
     n = len(pts)
     for k in range(n - 1):
-        alpha = 0.20 + 0.75 * (k / max(1, n - 1))
-        add_line_geom(scn, pts[k], pts[k + 1], width, [rgb[0], rgb[1], rgb[2], alpha])
+        alpha = 0.25 + 0.72 * (k / max(1, n - 1))
+        add_line_geom(scn, pts[k], pts[k + 1], width, [rgb[0], rgb[1], rgb[2], alpha], emission=emission)
+
+
+def rot_tilt_toward(az_rad: float, tilt_rad: float) -> np.ndarray:
+    """3x3 rotation matrix tilting local +Z axis by `tilt_rad` toward world azimuth `az_rad`."""
+    ca, sa = math.cos(az_rad), math.sin(az_rad)
+    ct, st = math.cos(tilt_rad), math.sin(tilt_rad)
+    u = np.array([ca, sa, 0.0])
+    v = np.array([-sa, ca, 0.0])
+    w = np.array([0.0, 0.0, 1.0])
+    x_ax = ct * u - st * w
+    y_ax = v
+    z_ax = st * u + ct * w
+    return np.column_stack([x_ax, y_ax, z_ax])
+
+
+def hillside_tangent_frame(x: float, y: float) -> np.ndarray:
+    """Orthonormal 3x3 frame whose local +Z aligns with the local Hong Kong hillside normal."""
+    eps = 0.35
+    dz_dx = (float(eval_hillside_z(x + eps, y)) - float(eval_hillside_z(x - eps, y))) / (2.0 * eps)
+    dz_dy = (float(eval_hillside_z(x, y + eps)) - float(eval_hillside_z(x, y - eps))) / (2.0 * eps)
+    n = np.array([-dz_dx, -dz_dy, 1.0], dtype=float)
+    n /= np.linalg.norm(n)
+    t1 = np.array([1.0, 0.0, dz_dx], dtype=float)
+    t1 /= np.linalg.norm(t1)
+    t2 = np.cross(n, t1)
+    t2 /= np.linalg.norm(t2)
+    return np.column_stack([t1, t2, n])
+
+
+def apply_fire_optical_bloom(frame_rgb: np.ndarray) -> np.ndarray:
+    """
+    Photographic selective optical bloom & subtle warm heat-glow applied ONLY to luminous
+    warm fire/ember pixels (zero blurring on UAVs, green terrain, blue sky, or trails!).
+    """
+    arr = frame_rgb.astype(np.float32)
+    r, g, b = arr[..., 0], arr[..., 1], arr[..., 2]
+    # Strict warm-luminance mask isolating incandescent yellow/orange/red flames & sparks
+    warm_strength = np.clip((r - 175.0) / 80.0, 0.0, 1.0) * np.clip(((r - b) - 70.0) / 90.0, 0.0, 1.0)
+    warm_strength *= np.clip((g - 30.0) / 60.0, 0.0, 1.0)
+    if float(warm_strength.max()) < 0.05:
+        return frame_rgb
+
+    hot_rgb = np.clip(arr * warm_strength[..., None], 0.0, 255.0).astype(np.uint8)
+    hot_img = Image.fromarray(hot_rgb, mode="RGB")
+
+    # Two-scale optical lens bloom: tight core halo + soft warm atmospheric scatter
+    bloom_tight = np.asarray(hot_img.filter(ImageFilter.GaussianBlur(radius=5)), dtype=np.float32)
+    bloom_wide = np.asarray(hot_img.filter(ImageFilter.GaussianBlur(radius=18)), dtype=np.float32)
+    # Warm amber tint on wide atmospheric scatter
+    bloom_wide[..., 0] *= 1.10
+    bloom_wide[..., 1] *= 0.72
+    bloom_wide[..., 2] *= 0.30
+
+    glow = 0.58 * bloom_tight + 0.34 * bloom_wide
+    # Photographic screen blend prevents harsh channel clipping while giving luminous plasma feel
+    base_n = arr / 255.0
+    glow_n = np.clip(glow / 255.0, 0.0, 1.0)
+    blended = 1.0 - (1.0 - base_n) * (1.0 - glow_n)
+    return np.clip(blended * 255.0, 0.0, 255.0).astype(np.uint8)
 
 
 def project_world_to_pixel(model, cam: mujoco.MjvCamera, pt_world: np.ndarray, width: int = 1920, height: int = 1080):
@@ -480,53 +562,252 @@ def fire_ellipse_mj(t: float):
     return np.array([cx, cy]), a, b
 
 
+def fractal_fire_radius_scale(th: float, t: float) -> float:
+    """Organic jagged wildfire perimeter modulation (replaces smooth mathematical ellipse)."""
+    return (
+        1.0
+        + 0.135 * math.sin(3.0 * th + 0.65)
+        + 0.095 * math.cos(5.0 * th - 1.15)
+        + 0.060 * math.sin(8.0 * th + 0.22 * t)
+        + 0.038 * math.cos(11.0 * th - 0.32 * t)
+    )
+
+
+def update_fire_light(model, t: float):
+    """Flicker MuJoCo's upward warm orange fire-bounce directional light onto smoke & UAV bellies."""
+    lid = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_LIGHT, "fire_point_light")
+    if lid < 0:
+        return
+    grow = min(1.25, 0.70 + 0.03 * t)
+    flicker = 1.0 + 0.18 * math.sin(11.3 * t) + 0.10 * math.cos(19.7 * t + 0.8)
+    scale = grow * flicker
+    model.light_diffuse[lid] = np.array([0.32 * scale, 0.12 * scale, 0.02 * scale], dtype=np.float32)
+    model.light_specular[lid] = np.array([0.16 * scale, 0.06 * scale, 0.01 * scale], dtype=np.float32)
+
+
 def draw_hillside_fire_and_fovs(scn, t: float, uav_positions, states, trails):
+    """
+    5-Layer Volumetric Hong Kong Mountain Wildfire Visualizer inside MuJoCo:
+      1. Dynamic terrain-hugging charred black-ash burn scar + pulsing smoldering ember beds
+      2. Organic fractal jagged fire perimeter (NO smooth concentric rings!)
+      3. ~150 self-emissive wind-tilted 3-layer blackbody flame tongues (tallest at downwind head)
+      4. 44 spiralling glowing ember sparks lifting into the monsoon updraft
+      5. 56 multi-scale wind-sheared billowing smoke puffs (sooty dark base -> ash-grey plume)
+    """
     center, a, b = fire_ellipse_mj(t)
     ct, st = math.cos(WIND_RAD_MJ), math.sin(WIND_RAD_MJ)
+    mat_scale = min(1.18, 0.62 + 0.032 * t)
 
-    for scale_r, width, rgba in [
-        (1.00, 0.22, [0.95, 0.22, 0.05, 0.95]),
-        (0.70, 0.24, [1.00, 0.48, 0.06, 0.92]),
-        (0.38, 0.26, [1.00, 0.82, 0.12, 0.95]),
-    ]:
-        n_seg = 28
-        ang = np.linspace(0.0, 2.0 * math.pi, n_seg + 1)
-        pts = []
-        for th in ang:
-            lx = (a * scale_r) * math.cos(th)
-            ly = (b * scale_r) * math.sin(th)
-            wx = center[0] + ct * lx - st * ly
-            wy = center[1] + st * lx + ct * ly
-            wz = float(eval_hillside_z(wx, wy)) + 0.28
-            pts.append(np.array([wx, wy, wz]))
-        for k in range(n_seg):
-            add_line_geom(scn, pts[k], pts[k + 1], width, rgba)
+    def perimeter_xy(th: float, rad_frac: float = 1.0):
+        sc = fractal_fire_radius_scale(th, t) * rad_frac
+        lx = (a * sc) * math.cos(th)
+        ly = (b * sc) * math.sin(th)
+        wx = float(np.clip(center[0] + ct * lx - st * ly, -24.2, 24.2))
+        wy = float(np.clip(center[1] + st * lx + ct * ly, -24.2, 24.2))
+        return wx, wy
 
-    for idx_s in range(6):
-        age = (t * 0.65 + idx_s * 0.55) % 3.3
-        sx = center[0] + 0.9 * age * math.cos(WIND_RAD_MJ) + 0.35 * math.sin(idx_s * 2.1 + t)
-        sy = center[1] + 0.9 * age * math.sin(WIND_RAD_MJ) + 0.35 * math.cos(idx_s * 1.7 + t)
-        sz = float(eval_hillside_z(center[0], center[1])) + 0.7 + 1.3 * age
-        rad = 0.45 + 0.32 * age
-        alpha = max(0.05, 0.34 - 0.09 * age)
-        add_sphere_geom(scn, np.array([sx, sy, sz]), rad, [0.78, 0.78, 0.80, alpha])
+    # --- Layer 1: Razor-Flat Matte Charred Black-Ash Burn Scar (zero plastic sheen!) ---
+    n_scar = 56
+    golden_ang = 2.39996323
+    for idx_c in range(n_scar):
+        frac_r = 0.92 * math.sqrt((idx_c + 0.35) / n_scar)
+        th_c = idx_c * golden_ang
+        sx, sy = perimeter_xy(th_c, frac_r)
+        sz = float(eval_hillside_z(sx, sy)) + 0.025
+        rot_g = hillside_tangent_frame(sx, sy)
+        disc_r = max(0.42, 0.28 * max(a, b) * (0.80 + 0.30 * math.sin(idx_c * 1.7)))
+        tone = 0.055 + 0.035 * (0.5 + 0.5 * math.sin(idx_c * 2.9))
+        add_oriented_ellipsoid(
+            scn,
+            np.array([sx, sy, sz]),
+            [disc_r, disc_r * 0.85, 0.038],
+            rot_g,
+            [tone, tone * 0.88, tone * 0.80, 0.92],
+            emission=0.0,
+        )
 
+    # Smoldering dark-crimson glowing ember veins just behind the advancing fire line
+    for idx_e in range(26):
+        th_e = (2.0 * math.pi * idx_e / 26.0) + 0.22 * math.sin(idx_e * 3.1)
+        rf = 0.68 + 0.24 * (0.5 + 0.5 * math.cos(idx_e * 2.3))
+        ex, ey = perimeter_xy(th_e, rf)
+        ez = float(eval_hillside_z(ex, ey)) + 0.055
+        rot_g = hillside_tangent_frame(ex, ey)
+        pulse = 0.62 + 0.38 * math.sin(2.4 * t + idx_e * 1.9)
+        er = 0.22 + 0.14 * (0.5 + 0.5 * math.sin(idx_e * 4.3))
+        add_oriented_ellipsoid(
+            scn,
+            np.array([ex, ey, ez]),
+            [er, er * 0.72, 0.045],
+            rot_g,
+            [0.90 * pulse, 0.22 * pulse, 0.02, 0.84],
+            emission=0.82 * pulse,
+        )
+
+    # --- Layer 1b: Subtle Warm Orange Ground-Glow Aura Rim cast by active fire onto adjacent dry grass ---
+    for idx_g in range(18):
+        th_g = 2.0 * math.pi * idx_g / 18.0
+        gx, gy = perimeter_xy(th_g, 1.08)
+        gz = float(eval_hillside_z(gx, gy)) + 0.020
+        rot_g = hillside_tangent_frame(gx, gy)
+        w_al = 0.5 * (1.0 + math.cos(th_g))
+        gr = (0.55 + 0.45 * w_al) * mat_scale
+        add_oriented_ellipsoid(
+            scn,
+            np.array([gx, gy, gz]),
+            [gr, gr * 0.85, 0.025],
+            rot_g,
+            [1.00, 0.40, 0.05, 0.14 + 0.10 * w_al],
+            emission=0.85,
+        )
+
+    # --- Layer 2 & 3: Jagged Slender Wind-Tilted 3-Layer Blackbody Flame Tongues ---
+    flame_stations = []
+    n_front = 54
+    for k in range(n_front):
+        th = 2.0 * math.pi * k / n_front + 0.045 * math.sin(k * 3.7)
+        flame_stations.append((k, th, 0.96 + 0.05 * math.sin(k * 2.7), 1.0))
+    for k in range(22):
+        # Active burning belt inside the rushing downwind head-fire arc
+        th = -1.50 + 3.00 * (k / 21.0)
+        flame_stations.append((n_front + k, th, 0.78 + 0.14 * math.cos(k * 1.9), 0.84))
+
+    for fid, th, rad_f, band_w in flame_stations:
+        fx, fy = perimeter_xy(th, rad_f)
+        fz = float(eval_hillside_z(fx, fy)) + 0.06
+        w_align = 0.5 * (1.0 + math.cos(th))
+        # High per-tongue stochastic height irregularity so silhouette looks genuinely jagged!
+        spikiness = 0.58 + 0.78 * (0.5 + 0.5 * math.sin(fid * 5.13 + 0.4))
+        intensity = (0.28 + 0.92 * (w_align ** 1.25)) * band_w * mat_scale * spikiness
+
+        f1 = math.sin(9.6 * t + fid * 2.37)
+        f2 = math.cos(14.2 * t - fid * 1.73)
+        f3 = math.sin(6.1 * t + fid * 3.91)
+        flick = 0.70 + 0.25 * f1 + 0.14 * f2
+
+        tilt_rad = math.radians(18.0 + 22.0 * w_align + 7.5 * f3)
+        az_flame = WIND_RAD_MJ + 0.30 * f2
+        rot_f = rot_tilt_toward(az_flame, tilt_rad)
+        lean_dir = rot_f[:, 2]
+
+        h_main = (0.55 + 1.05 * intensity) * flick
+        # Slender licking tongues rather than fat cylinders
+        r_base = (0.14 + 0.11 * min(1.3, intensity)) * (0.86 + 0.20 * f3)
+
+        # (a) Outer Deep-Red / Crimson Licking Flame Tip (shearing further downwind)
+        rot_tip = rot_tilt_toward(az_flame + 0.16 * f1, min(math.radians(54.0), tilt_rad + math.radians(10.0)))
+        tip_pos = np.array([fx, fy, fz]) + (0.68 * h_main) * lean_dir
+        add_oriented_ellipsoid(
+            scn, tip_pos,
+            [r_base * 0.68, r_base * 0.52, 0.58 * h_main],
+            rot_tip,
+            [0.94, 0.14, 0.01, 0.46],
+            emission=0.75,
+        )
+
+        # (b) Luminous Amber-Orange Main Flame Body
+        mid_pos = np.array([fx, fy, fz]) + (0.38 * h_main) * lean_dir
+        add_oriented_ellipsoid(
+            scn, mid_pos,
+            [r_base * 0.88, r_base * 0.72, 0.52 * h_main],
+            rot_f,
+            [1.00, 0.46, 0.03, 0.80],
+            emission=0.92,
+        )
+
+        # (c) Incandescent White-Yellow Fuel-Bed Combustion Core
+        core_pos = np.array([fx, fy, fz]) + (0.14 * h_main) * lean_dir
+        add_oriented_ellipsoid(
+            scn, core_pos,
+            [r_base * 0.64, r_base * 0.54, 0.26 * h_main],
+            rot_f,
+            [1.00, 0.96, 0.72, 0.94],
+            emission=1.00,
+        )
+
+    # --- Layer 4: 48 Rising Glowing Ember Sparks (Flying Brand Particles) ---
+    n_embers = 48
+    for ie in range(n_embers):
+        cycle = 2.6 + 0.9 * (ie % 4) / 3.0
+        age = (t * 0.95 + ie * 0.43) % cycle
+        u_age = age / cycle
+        th_em = -1.65 + 3.30 * ((ie * 0.6180339) % 1.0)
+        ex0, ey0 = perimeter_xy(th_em, 0.94)
+        ez0 = float(eval_hillside_z(ex0, ey0)) + 0.48
+        drift = 2.1 * age + 0.55 * (age ** 1.35)
+        swirl_x = 0.45 * math.sin(4.5 * age + ie * 2.1)
+        swirl_y = 0.45 * math.cos(3.9 * age + ie * 1.7)
+        epos = np.array([
+            ex0 + drift * ct + swirl_x,
+            ey0 + drift * st + swirl_y,
+            ez0 + 1.85 * age + 0.35 * math.sin(5.2 * age + ie),
+        ])
+        rad_em = max(0.032, (0.078 - 0.042 * u_age) * mat_scale)
+        alpha_em = max(0.10, 0.96 * (1.0 - u_age ** 1.4))
+        add_sphere_geom(scn, epos, rad_em, [1.00, 0.78 - 0.35 * u_age, 0.14, alpha_em], emission=1.0)
+
+    # --- Layer 5: 88 Soft Billowing Hong Kong Brush-Fire Smoke Plume Puffs ---
+    # Authentic cellulose/grassland wildfire smoke: warm light ash-grey / silvery-white (NOT black oil smoke!)
+    # Low per-puff alpha + mild emission prevents dark ink-ball artifacts & blends smoothly!
+    n_smoke = 88
+    for ismk in range(n_smoke):
+        life = 4.8
+        age = (t * 0.82 + ismk * (life / n_smoke)) % life
+        u = age / life
+        if ismk % 4 == 0:
+            th_s = -math.pi + 2.0 * math.pi * ((ismk * 0.754877) % 1.0)
+        else:
+            th_s = -1.40 + 2.80 * ((ismk * 0.6180339) % 1.0)
+        sx0, sy0 = perimeter_xy(th_s, 0.88)
+        sz0 = float(eval_hillside_z(sx0, sy0)) + 0.95
+
+        horiz_drift = (1.75 * age + 0.52 * (age ** 1.42))
+        curl_lat = (0.35 + 0.85 * u) * math.sin(1.7 * age + ismk * 1.9)
+        px_s = sx0 + horiz_drift * ct - curl_lat * st
+        py_s = sy0 + horiz_drift * st + curl_lat * ct
+        pz_s = sz0 + 1.42 * age + 0.28 * math.cos(2.1 * age + ismk)
+
+        # Authentic HK grass/pine hill-fire smoke palette:
+        # Warm smoky grey near flames (reflecting fire glow) -> luminous light ash-grey -> soft white wisps aloft
+        if u < 0.25:
+            k_c = u / 0.25
+            rgb_s = [0.58 + 0.12 * k_c, 0.50 + 0.18 * k_c, 0.44 + 0.22 * k_c]
+            alpha_s = 0.16 - 0.03 * k_c
+        else:
+            k_c = (u - 0.25) / 0.75
+            rgb_s = [0.70 + 0.20 * k_c, 0.68 + 0.22 * k_c, 0.66 + 0.24 * k_c]
+            alpha_s = max(0.020, 0.13 * ((1.0 - k_c) ** 1.15))
+
+        r_along = (0.65 + 2.35 * (u ** 0.82)) * mat_scale
+        r_perp = (0.52 + 1.75 * (u ** 0.82)) * mat_scale
+        r_vert = (0.42 + 1.18 * (u ** 0.78)) * mat_scale
+        rot_s = rot_tilt_toward(WIND_RAD_MJ + 0.22 * math.sin(ismk * 1.3), math.radians(30.0 + 26.0 * u))
+        add_oriented_ellipsoid(
+            scn,
+            np.array([px_s, py_s, pz_s]),
+            [r_along, r_perp, r_vert],
+            rot_s,
+            [rgb_s[0], rgb_s[1], rgb_s[2], alpha_s],
+            emission=0.18,
+        )
+
+    # --- Luminous Crisp UAV 3D Flight Trails & Ground-Projected Sensor FOV Rings ---
     for i in range(4):
-        draw_trail_in_scene(scn, trails[i], 0.075, UAV_RGBS[i])
+        draw_trail_in_scene(scn, trails[i], 0.072, UAV_RGBS[i], emission=0.65)
         if states[i] in ("PATROL", "TRACK"):
             ux, uy = float(uav_positions[i][0]), float(uav_positions[i][1])
             fov_r = 4.2
-            n_f = 20
+            n_f = 24
             ang = np.linspace(0.0, 2.0 * math.pi, n_f + 1)
             fpts = []
-            for th in ang:
-                fx = float(np.clip(ux + fov_r * math.cos(th), -24.5, 24.5))
-                fy = float(np.clip(uy + fov_r * math.sin(th), -24.5, 24.5))
-                fz = float(eval_hillside_z(fx, fy)) + 0.18
-                fpts.append(np.array([fx, fy, fz]))
+            for th_f in ang:
+                fx_v = float(np.clip(ux + fov_r * math.cos(th_f), -24.5, 24.5))
+                fy_v = float(np.clip(uy + fov_r * math.sin(th_f), -24.5, 24.5))
+                fz_v = float(eval_hillside_z(fx_v, fy_v)) + 0.16
+                fpts.append(np.array([fx_v, fy_v, fz_v]))
             c = UAV_RGBS[i]
             for k in range(n_f):
-                add_line_geom(scn, fpts[k], fpts[k + 1], 0.055, [c[0], c[1], c[2], 0.62])
+                add_line_geom(scn, fpts[k], fpts[k + 1], 0.052, [c[0], c[1], c[2], 0.68], emission=0.55)
 
 
 def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
@@ -685,43 +966,45 @@ def run_scene2_swarm_hillside(base_dir: Path, out_dir: Path):
                     trails[i].pop(0)
 
         if k % render_every == 0:
+            update_fire_light(model, t)
+            mujoco.mj_forward(model, data)
             cam.lookat[:] = [1.5, 1.5, 4.0]
             cam.distance = 37.0 - 0.32 * t
             cam.elevation = -34.0
             cam.azimuth = -132.0 + 2.4 * t
             r_vid.update_scene(data, camera=cam)
             draw_hillside_fire_and_fovs(r_vid.scene, t, positions, states, trails)
-            frames.append(r_vid.render())
+            frames.append(apply_fire_optical_bloom(r_vid.render()))
 
             if snap_patrol is None and t >= 3.6:
                 c_s = mujoco.MjvCamera()
                 c_s.lookat[:] = [2.0, 2.0, 4.0]
-                c_s.distance = 39.0
-                c_s.elevation = -38.0
+                c_s.distance = 38.0
+                c_s.elevation = -36.0
                 c_s.azimuth = -128.0
                 r_vid.update_scene(data, camera=c_s)
                 draw_hillside_fire_and_fovs(r_vid.scene, t, positions, states, trails)
-                snap_patrol = r_vid.render()
+                snap_patrol = apply_fire_optical_bloom(r_vid.render())
 
             if snap_ring4 is None and t >= 10.5:
                 c_s = mujoco.MjvCamera()
                 c_s.lookat[:] = [center[0], center[1], 5.5]
-                c_s.distance = 23.0
-                c_s.elevation = -35.0
+                c_s.distance = 22.0
+                c_s.elevation = -32.0
                 c_s.azimuth = -115.0
                 r_vid.update_scene(data, camera=c_s)
                 draw_hillside_fire_and_fovs(r_vid.scene, t, positions, states, trails)
-                snap_ring4 = r_vid.render()
+                snap_ring4 = apply_fire_optical_bloom(r_vid.render())
 
             if snap_rth3 is None and t >= 18.2:
                 c_s = mujoco.MjvCamera()
                 c_s.lookat[:] = [-2.5, -2.5, 4.2]
-                c_s.distance = 35.0
-                c_s.elevation = -35.0
+                c_s.distance = 34.0
+                c_s.elevation = -33.0
                 c_s.azimuth = -105.0
                 r_vid.update_scene(data, camera=c_s)
                 draw_hillside_fire_and_fovs(r_vid.scene, t, positions, states, trails)
-                snap_rth3 = r_vid.render()
+                snap_rth3 = apply_fire_optical_bloom(r_vid.render())
 
     r_vid.close()
     imageio.mimsave(out_dir / "mujoco_swarm_demo.mp4", frames, fps=fps, codec="libx264",

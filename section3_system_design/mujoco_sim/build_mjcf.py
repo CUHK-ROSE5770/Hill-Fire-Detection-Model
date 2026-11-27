@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from generate_uav_meshes import generate_all_uav_assets
+from generate_uav_meshes import generate_all_uav_assets, generate_hk_hillside_texture
 
 
 HFIELD_HALF_XY = 25.0
@@ -614,6 +614,47 @@ def write_single_uav_scene(out_xml: Path):
     out_xml.write_text(xml, encoding="utf-8")
 
 
+def generate_hillside_trees_xml() -> str:
+    """Scatter 78 organic 3D Hong Kong country-park pine/scrub trees across the ridge."""
+    rng = np.random.default_rng(77)
+    lines = []
+    placed = []
+    # Exclude swap pad (-19,-19) and core ignition zone around (7.0, 7.5) -> (4.5, 5.0)
+    fire_c = np.array([5.8, 6.2])
+    home_c = np.array([-19.0, -19.0])
+    foliage_mats = ["tree_leaf_dark", "tree_leaf_olive", "tree_leaf_dry"]
+
+    attempts = 0
+    while len(placed) < 78 and attempts < 800:
+        attempts += 1
+        tx = float(rng.uniform(-22.5, 22.5))
+        ty = float(rng.uniform(-22.5, 22.5))
+        pt = np.array([tx, ty])
+        if np.linalg.norm(pt - home_c) < 4.8:
+            continue
+        # Leave central burn clearing open while allowing natural treeline right outside fire edge!
+        if np.linalg.norm(pt - fire_c) < 5.2:
+            continue
+        if any(np.linalg.norm(pt - p) < 2.2 for p in placed):
+            continue
+        placed.append(pt)
+        tz = float(eval_hillside_z(tx, ty)) - 0.08
+        yaw = float(rng.uniform(0.0, 360.0))
+        mat = foliage_mats[len(placed) % len(foliage_mats)]
+        idx_t = len(placed)
+        # Pick 3 discrete tree scale mesh variants (small/med/tall)
+        sz_tag = ("s", "m", "l")[idx_t % 3]
+        lines.append(
+            f'    <geom type="mesh" mesh="tree_trunk_{sz_tag}" pos="{tx:.2f} {ty:.2f} {tz:.2f}" '
+            f'euler="0 0 {yaw:.1f}" material="tree_bark" contype="0" conaffinity="0"/>'
+        )
+        lines.append(
+            f'    <geom type="mesh" mesh="tree_canopy_{sz_tag}" pos="{tx:.2f} {ty:.2f} {tz:.2f}" '
+            f'euler="0 0 {yaw:.1f}" material="{mat}" contype="0" conaffinity="0"/>'
+        )
+    return "\n".join(lines)
+
+
 def write_swarm_hillside_scene(out_xml: Path):
     init_xy = [
         (-13.5, -13.5),
@@ -635,30 +676,48 @@ def write_swarm_hillside_scene(out_xml: Path):
         sens.append(uav_sensors_xml(i))
 
     hb_z = float(eval_hillside_z(-19.0, -19.0))
+    fire_z0 = float(eval_hillside_z(7.0, 7.5)) + 1.8
+    trees_xml = generate_hillside_trees_xml()
 
     xml = f"""<mujoco model="hk_hillfire_swarm_3d">
   <option timestep="0.005" gravity="0 0 -9.81" integrator="RK4"/>
   <visual>
     <global offwidth="1920" offheight="1080"/>
     <quality shadowsize="4096" offsamples="4"/>
-    <headlight ambient="0.36 0.40 0.44" diffuse="0.58 0.58 0.56" specular="0.18 0.18 0.18"/>
-    <rgba haze="0.55 0.68 0.82 1"/>
+    <headlight ambient="0.24 0.25 0.28" diffuse="0.42 0.42 0.44" specular="0.14 0.14 0.14"/>
+    <rgba haze="0.42 0.48 0.58 1"/>
   </visual>
 
   <asset>
-    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.46 0.66 0.86" rgb2="0.16 0.26 0.42" width="512" height="512"/>
-    <texture name="hill_tex" type="2d" builtin="checker" rgb1="0.22 0.42 0.24" rgb2="0.26 0.48 0.27" width="512" height="512" mark="edge" markrgb="0.18 0.34 0.19"/>
-    <material name="hill_mat" texture="hill_tex" texrepeat="24 24" reflectance="0.04" specular="0.10" shininess="0.12"/>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.48 0.60 0.74" rgb2="0.14 0.19 0.30" width="512" height="512"/>
+    <texture name="hill_tex" type="2d" file="../assets/hk_terrain_tex.png"/>
+    <material name="hill_mat" texture="hill_tex" texrepeat="1 1" reflectance="0.02" specular="0.06" shininess="0.08"/>
+    <material name="tree_bark"       rgba="0.24 0.18 0.13 1" specular="0.05" shininess="0.05"/>
+    <material name="tree_leaf_dark"  rgba="0.14 0.25 0.13 1" specular="0.08" shininess="0.10"/>
+    <material name="tree_leaf_olive" rgba="0.20 0.31 0.15 1" specular="0.08" shininess="0.10"/>
+    <material name="tree_leaf_dry"   rgba="0.30 0.33 0.17 1" specular="0.08" shininess="0.10"/>
     <hfield name="hk_ridge" file="../assets/hk_hillside_hfield.png" size="{HFIELD_HALF_XY} {HFIELD_HALF_XY} {HFIELD_MAX_Z} {HFIELD_BASE_Z}"/>
     {COMMON_ASSETS_AND_MATERIALS}
     {mesh_assets_xml(1.75)}
+    <mesh name="tree_trunk_s"  file="../assets/meshes/tree_trunk.obj"  scale="0.72 0.72 0.75"/>
+    <mesh name="tree_canopy_s" file="../assets/meshes/tree_canopy.obj" scale="0.78 0.78 0.78"/>
+    <mesh name="tree_trunk_m"  file="../assets/meshes/tree_trunk.obj"  scale="1.00 1.00 1.05"/>
+    <mesh name="tree_canopy_m" file="../assets/meshes/tree_canopy.obj" scale="1.05 1.05 1.05"/>
+    <mesh name="tree_trunk_l"  file="../assets/meshes/tree_trunk.obj"  scale="1.28 1.28 1.38"/>
+    <mesh name="tree_canopy_l" file="../assets/meshes/tree_canopy.obj" scale="1.32 1.32 1.35"/>
   </asset>
 
   <worldbody>
-    <light name="sun_hk" directional="true" pos="22 -24 38" dir="-0.45 0.48 -0.75" diffuse="0.95 0.92 0.86" specular="0.28 0.28 0.28" castshadow="true"/>
+    <!-- Late-Afternoon Hong Kong Golden-Hour Sun + Cool Sky Fill + Subtle Upward Fire-Bounce Fill Light -->
+    <light name="sun_hk" directional="true" pos="26 -22 30" dir="-0.55 0.45 -0.68" diffuse="0.90 0.85 0.76" specular="0.24 0.22 0.20" castshadow="true"/>
     <light name="sky_fill" directional="true" pos="-20 20 25" dir="0.5 -0.5 -0.6" diffuse="0.28 0.32 0.40" castshadow="false"/>
+    <light name="fire_point_light" directional="true" pos="7.0 7.5 {fire_z0:.2f}" dir="-0.20 -0.20 0.92"
+           diffuse="0.30 0.11 0.02" specular="0.16 0.06 0.01" castshadow="false"/>
 
     <geom name="terrain" type="hfield" hfield="hk_ridge" pos="0 0 0" material="hill_mat" contype="1" conaffinity="1"/>
+
+    <!-- Natural 3D Hong Kong Country Park Hillside Trees & Scrub -->
+{trees_xml}
 
     <geom name="swap_pad_base" type="cylinder" pos="-19.0 -19.0 {hb_z + 0.18:.3f}" size="2.4 0.18"
           rgba="0.16 0.20 0.26 1" contype="1" conaffinity="1"/>
@@ -687,6 +746,7 @@ def build_all():
     base = Path(__file__).resolve().parent
     generate_all_uav_assets(base / "assets")
     generate_hillside_heightfield_png(base / "assets" / "hk_hillside_hfield.png")
+    generate_hk_hillside_texture(base / "assets" / "hk_terrain_tex.png", eval_hillside_z, HFIELD_HALF_XY)
     write_single_uav_scene(base / "models" / "uav_single_scene.xml")
     write_swarm_hillside_scene(base / "models" / "swarm_hillside_scene.xml")
     print("Built high-detail CAD-mesh 1-to-1 Table 3.1 MJCF assets and models in:", base)

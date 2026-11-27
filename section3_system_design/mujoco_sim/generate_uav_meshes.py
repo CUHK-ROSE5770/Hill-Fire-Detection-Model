@@ -1016,6 +1016,113 @@ def build_landing_gear_meshes(mesh_dir: Path):
     foot.save_obj(mesh_dir / "skid_foot.obj")
 
 
+def build_hillside_vegetation_meshes(mesh_dir: Path):
+    """Build lightweight 3D Hong Kong hillside pine/eucalyptus trunk and tiered foliage meshes."""
+    trunk = ObjMeshBuilder()
+    trunk.add_lathe([
+        (0.090, 0.00),
+        (0.068, 0.35),
+        (0.042, 0.80),
+        (0.015, 1.05),
+    ], n_seg=10, axis="z", smooth=True)
+    trunk.save_obj(mesh_dir / "tree_trunk.obj")
+
+    # 3 organic jagged foliage tiers (reads cleanly as subtropical HK country-park pines/scrub!)
+    canopy = ObjMeshBuilder()
+    rng = np.random.default_rng(19)
+    tiers = [
+        (0.65, 0.55, 1.15),   # (z_base, r_max, z_top)
+        (1.00, 0.45, 1.55),
+        (1.38, 0.30, 1.92),
+    ]
+    for z_b, r_m, z_t in tiers:
+        n_s = 12
+        ang = np.linspace(0.0, 2.0 * math.pi, n_s, endpoint=False)
+        radii = r_m * (0.86 + 0.28 * rng.random(n_s))
+        z_mid = z_b + 0.22 * (z_t - z_b)
+        ring_bot = [(0.55 * radii[k] * math.cos(ang[k]), 0.55 * radii[k] * math.sin(ang[k]), z_b) for k in range(n_s)]
+        ring_mid = [(radii[k] * math.cos(ang[k]), radii[k] * math.sin(ang[k]), z_mid) for k in range(n_s)]
+        apex = (float(rng.normal(0, 0.03)), float(rng.normal(0, 0.03)), z_t)
+        base_c = (0.0, 0.0, z_b)
+        for k in range(n_s):
+            k1 = (k + 1) % n_s
+            canopy.add_flat_tri(ring_mid[k], ring_mid[k1], apex)
+            canopy.add_flat_quad(ring_bot[k], ring_bot[k1], ring_mid[k1], ring_mid[k])
+            canopy.add_flat_tri(base_c, ring_bot[k1], ring_bot[k])
+    canopy.save_obj(mesh_dir / "tree_canopy.obj")
+
+
+def generate_hk_hillside_texture(out_png: Path, eval_z_fn, half_xy: float = 25.0):
+    """
+    Generate a 1024x1024 realistic Hong Kong Country Park autumn-winter aerial terrain texture
+    aligned 1-to-1 with the <hfield> DEM:
+      - Subtropical valley forest greens -> autumn dry grass ridges -> steep granite outcrops
+      - Multi-octave procedural fBm foliage & rock noise + dirt country-park hiking trail
+    """
+    size = 1024
+    xs = np.linspace(-half_xy, half_xy, size)
+    ys = np.linspace(-half_xy, half_xy, size)
+    XX, YY = np.meshgrid(xs, ys)
+    Z = eval_z_fn(XX, YY)
+    z_norm = np.clip((Z - Z.min()) / max(float(Z.max() - Z.min()), 1e-6), 0.0, 1.0)
+
+    # Terrain slope magnitude for exposed Hong Kong granite outcrops
+    dz_dy, dz_dx = np.gradient(Z, 2.0 * half_xy / size)
+    slope = np.hypot(dz_dx, dz_dy)
+
+    # Fast deterministic multi-octave smooth value noise (fBm)
+    rng = np.random.default_rng(2026)
+    fbm = np.zeros((size, size), dtype=np.float32)
+    amp_sum = 0.0
+    for grid_n, amp in ((16, 0.45), (32, 0.28), (64, 0.16), (128, 0.08), (256, 0.03)):
+        coarse = rng.random((grid_n, grid_n), dtype=np.float32)
+        up = np.asarray(Image.fromarray((coarse * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC), dtype=np.float32) / 255.0
+        fbm += amp * up
+        amp_sum += amp
+    fbm /= amp_sum
+
+    # Second independent noise channel for dry grass vs shrub mottling
+    mottle = np.zeros((size, size), dtype=np.float32)
+    for grid_n, amp in ((24, 0.6), (72, 0.4)):
+        coarse = rng.random((grid_n, grid_n), dtype=np.float32)
+        up = np.asarray(Image.fromarray((coarse * 255).astype(np.uint8)).resize((size, size), Image.BICUBIC), dtype=np.float32) / 255.0
+        mottle += amp * up
+
+    # Natural HK Country Park autumn-winter palette (RGB 0..255)
+    col_valley = np.array([38.0, 62.0, 34.0])      # Deep subtropical valley woodland
+    col_shrub  = np.array([58.0, 76.0, 42.0])      # Mid-slope hillside scrubland
+    col_dry    = np.array([112.0, 100.0, 58.0])    # Dry autumn hillside grass (high fire fuel!)
+    col_rock   = np.array([108.0, 104.0, 96.0])    # Exposed HK granite outcrop
+    col_trail  = np.array([138.0, 118.0, 86.0])    # Country-park dirt footpath
+
+    # Blend valley -> shrub -> dry autumn upland grass based on elevation + organic noise
+    h_mix = np.clip(z_norm * 1.15 + 0.35 * (fbm - 0.5), 0.0, 1.0)
+    w_mid = np.clip((h_mix - 0.18) / 0.35, 0.0, 1.0)[..., None]
+    w_dry = np.clip((h_mix - 0.45) / 0.42 + 0.35 * (mottle - 0.48), 0.0, 1.0)[..., None]
+
+    rgb = col_valley * (1.0 - w_mid) + col_shrub * w_mid
+    rgb = rgb * (1.0 - w_dry) + col_dry * w_dry
+
+    # Blend exposed granite rock on steeper slopes
+    w_rock = np.clip((slope - 0.24) / 0.22 + 0.25 * (fbm - 0.55), 0.0, 0.72)[..., None]
+    rgb = rgb * (1.0 - w_rock) + col_rock * w_rock
+
+    # Add fine micro-grain & subtle topographic contour shading
+    grain = (fbm - 0.5)[..., None] * 34.0 + (mottle - 0.5)[..., None] * 18.0
+    rgb = rgb + grain
+
+    # Subtle winding country-park hiking trail curving from valley swap pad (-19, -19) past south flank
+    trail_y = -17.0 + 0.62 * (XX + 19.0) + 4.8 * np.sin((XX + 16.0) * 0.17) - 3.5 * np.exp(-((XX - 5.0) / 10.0) ** 2)
+    dist_trail = np.abs(YY - trail_y)
+    trail_mask = np.clip(1.0 - dist_trail / 0.95, 0.0, 1.0) * np.clip((XX + 20.0) / 4.0, 0.0, 1.0)
+    rgb = rgb * (1.0 - 0.65 * trail_mask[..., None]) + col_trail * (0.65 * trail_mask[..., None])
+
+    # Flip vertically to align row 0 (+Y) identically with hk_hillside_hfield.png
+    rgb_img = np.flipud(np.clip(rgb, 0, 255).astype(np.uint8))
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(rgb_img, mode="RGB").save(out_png)
+
+
 def generate_all_uav_assets(assets_dir: Path):
     mesh_dir = assets_dir / "meshes"
     mesh_dir.mkdir(parents=True, exist_ok=True)
@@ -1027,6 +1134,7 @@ def generate_all_uav_assets(assets_dir: Path):
     build_avionics_and_sensors_meshes(mesh_dir)
     build_gimbal_meshes(mesh_dir)
     build_landing_gear_meshes(mesh_dir)
+    build_hillside_vegetation_meshes(mesh_dir)
     obj_files = sorted(mesh_dir.glob("*.obj"))
     total_kb = sum(f.stat().st_size for f in obj_files) / 1024.0
     print(f"Generated {len(obj_files)} industrial CAD OBJ meshes ({total_kb:.1f} KB total) + 3 high-res textures in {assets_dir}")
