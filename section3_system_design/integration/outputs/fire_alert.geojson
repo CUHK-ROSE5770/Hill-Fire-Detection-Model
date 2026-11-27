@@ -1,0 +1,67 @@
+{
+  "type": "FeatureCollection",
+  "name": "HK_HillFire_Swarm_Geolocalized_Alerts",
+  "crs_note": "WGS-84 anchored at Tai Mo Shan Country Park, Hong Kong",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          114.1253144,
+          22.4152022,
+          253.92
+        ]
+      },
+      "properties": {
+        "uav_id": "UAV-4",
+        "timestamp_s": 1.0,
+        "frame_id": 2,
+        "track_id": 1,
+        "label": "smoke",
+        "state": "rgb_candidate",
+        "new_alert": false,
+        "confidence": 0.54,
+        "thermal_delta_c": null,
+        "world_xyz_m": [
+          135.27,
+          354.61,
+          253.92
+        ],
+        "geolocation_uncertainty_m": 4.5,
+        "smoke_drift_cue_only": true,
+        "swarm_action": "DISPATCH_VERIFY_UAV"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          114.1272118,
+          22.4150102,
+          274.93
+        ]
+      },
+      "properties": {
+        "uav_id": "UAV-3",
+        "timestamp_s": 13.0,
+        "frame_id": 26,
+        "track_id": 1,
+        "label": "fire",
+        "state": "confirmed",
+        "new_alert": true,
+        "confidence": 0.84,
+        "thermal_delta_c": 17.24,
+        "world_xyz_m": [
+          330.53,
+          333.35,
+          274.93
+        ],
+        "geolocation_uncertainty_m": 0.85,
+        "smoke_drift_cue_only": false,
+        "swarm_action": "SUMMON_SWARM"
+      }
+    }
+  ]
+}

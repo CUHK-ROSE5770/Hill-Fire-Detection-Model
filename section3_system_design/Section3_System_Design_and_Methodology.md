@@ -1,6 +1,6 @@
 # 3. System Design and Methodology
 
-*(Note for team merge: Figures `3.1`–`3.6` and Tables `3.1`–`3.2` are self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.)*
+*(Note for team merge: Figures `3.1`–`3.7` and Tables `3.1`–`3.2` are self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.)*
 
 ## 3.1 Overall Decentralized Autonomous Swarm Architecture
 
@@ -55,13 +55,14 @@ Upon three-frame ignition confirmation and a Mesh `FIRE_ALERT`, the swarm orbits
 
 An onboard Behavior Tree coordinates five states: *Risk-Map Patrol*, *3-Frame Verification*, *Perimeter Tracking*, *Battery-Swap Relay*, and *Helicopter Yield*. To monitor multi-hour fires beyond the 40 min flight limit, any UAV reaching 30% State of Charge (SoC) broadcasts `LEAVING` and follows a fire-avoiding tangent Return-to-Home (RTH) detour to the valley swap pad, while the three remaining aircraft rebalance from 90° to 120° spacing until the recharged node rejoins.
 
-## 3.7 Multi-Level Simulation: 2.5D/3D Swarm, Monte Carlo Ablation, and MuJoCo 6-DOF Physics
+## 3.7 Multi-Level Simulation and End-to-End Section 4 Integration
 
-Three complementary simulation layers verified the complete system (**Table 3.2**):
+Four complementary verification layers validated the complete system (**Table 3.2**):
 
 1. **2.5D/3D Hillside Benchmark (`swarm_sim.py`, `swarm_3d_sim.py`, Figure 3.5)**: Over a 500 m × 500 m Hong Kong DEM with a monsoon-driven elliptical fire spread model (Rothermel, 1972), the 4-UAV swarm detected ignition in **13.0 s** vs. **148.0 s** for a single UAV (**-91.2%**) and sustained **96.0%** coverage (**99.9%** during `UAV-2`'s **87.0–172.0 s** relay) vs. **31.5%** post-detection baseline, with **zero collisions** (min **34.4 m**) and **zero fire breaches** (min **20.6 m**).
 2. **30-Trial Monte Carlo & Safety Ablation (`monte_carlo_eval.py`)**: Across 30 randomized ignitions and wind headings ($N \in \{1, 2, 4, 6\}$), **4 UAVs** proved cost-optimal (**15.9 ± 15.1 s** detection, **-85.6%**; **99.9%** coverage), while disabling the APF/reciprocal safety barrier increased breach rate from **0.0%** to **36.7%**.
 3. **MuJoCo 6-DOF Rigid-Body Physics (`mujoco_sim/`, Todorov et al., 2012, Figure 3.6)**: At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (**0.322 m** RMSE) and 10 m/s gust rejection (**0.193 m** drift, **14.89°** peak tilt), while the 4-UAV 3D `<hfield>` swarm confirmed collision-free tracking and RTH self-healing (**42.8 m** eq. min separation; **0 collisions**).
+4. **Section 4 ↔ Section 3 Closed-Loop Integration (`integration/`, Figure 3.7)**: Directly binding Section 4's `ConfirmationGate`, `wind_forecast.project_perimeter`, and trained YOLOv8n ONNX model (`v8n_base.onnx`, **50.8 FPS**, **21.6 ms** p95 CPU latency) to Section 3's Ray–DEM localizer and APF planner eliminated **100%** of false swarm dispatches across three Hong Kong confusers (**0/3** vs. **3/3** RGB-only), geolocated confirmed ignition to **0.39 m** in HK WGS-84 GeoJSON, and improved expanded-fire 15 s downwind-front coverage by **+5.2 pp** (**89.7%** vs. **84.6%**; **97.7%** overall; **0 collisions**; **6/6** automated contract tests passing).
 
 **Table 3.2. Summary of Multi-Level Quantitative Verification Results (`section3_system_design/`)**
 
@@ -75,12 +76,16 @@ Three complementary simulation layers verified the complete system (**Table 3.2*
 | **Ray–DEM Geolocation (200 Views)** (`Flat` vs `Ray–DEM`) | 20.81 m mean err | **0.79 m mean err** | **-96.2%** error (P95 66.2 → 1.66 m) |
 | **Minimum-Snap Patrol Smoothness** (`Linear` vs `Min-Snap`) | 1.98 m/s³ RMS jerk | **0.42 m/s³ RMS jerk** | **-78.8%** jerk; **-49.8%** peak accel |
 | **MuJoCo 6-DOF Physics (`mujoco_sim/`)** | 10 m/s gust + 4-UAV `<hfield>` | **0.193 m drift; 0 coll.** | S-curve **0.322 m**; sep **42.8 m** eq.; LiDAR **0.04 m** |
+| **Section 4 ↔ 3 Integration (`integration/`)** | 3/3 RGB false; 84.6% front | **0/3 false; 89.7% front** | **+5.2 pp** downwind; **0.39 m** alert; **50.8 FPS** ONNX |
 
 ![Figure 3.5: Multi-UAV Cooperative Hill-Fire Detection & Perimeter Tracking Simulation](outputs/figure4_swarm_simulation.png)
 *Figure 3.5. Self-created 2.5D multi-UAV cooperative simulation results: (a) Stage 1→2 Voronoi patrol and fire summon; (b) Stage 3 tangent RTH detour of UAV-2 and 3-UAV self-healing; (c) real-time perimeter coverage comparison; (d) inter-UAV and fire-core safety clearance verification.*
 
 ![Figure 3.6: MuJoCo Full 6-DOF Physics Simulation Over 3D Hong Kong Hillside](mujoco_sim/outputs/mujoco_swarm_showcase.png)
-*Figure 3.6. Self-created MuJoCo 6-DOF full-physics 3D renders: (a) 1-to-1 industrial 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and ignition summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals and glowing trails; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing. (Companion 30-trial Monte Carlo figure `figure_s1_monte_carlo_ablation.png`, 3D FOV-cone figure `figure_s4_3d_hillside_swarm.png`, and HD MP4 demos `mujoco_single_demo.mp4`, `mujoco_swarm_demo.mp4`, `swarm_demo.mp4`, and `swarm_3d_demo.mp4` are provided for oral presentation.)*
+*Figure 3.6. Self-created MuJoCo 6-DOF full-physics 3D renders: (a) 1-to-1 industrial 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and ignition summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals and glowing trails; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing.*
+
+![Figure 3.7: Section 4 AI Perception and Wind Forecast Coupled with Section 3 Ray-DEM and APF Swarm](integration/outputs/figure_s5_end_to_end_integration.png)
+*Figure 3.7. Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 `ConfirmationGate` thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live `v8n_base.onnx` edge latency scorecard. (Companion Monte Carlo `figure_s1_monte_carlo_ablation.png`, 3D FOV-cone `figure_s4_3d_hillside_swarm.png`, and HD MP4 demos are provided for oral presentation.)*
 
 ---
 

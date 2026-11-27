@@ -260,7 +260,7 @@ def build_docx():
 
     add_rich_paragraph(
         doc,
-        [("Note for team merge: Figures 3.1–3.6 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
+        [("Note for team merge: Figures 3.1–3.7 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
         space_after=8, align=WD_ALIGN_PARAGRAPH.LEFT
     )
 
@@ -458,9 +458,9 @@ def build_docx():
     ])
 
     # ==================== 3.7 ====================
-    add_heading_custom(doc, "3.7 Multi-Level Simulation: 2.5D/3D Swarm, Monte Carlo Ablation, and MuJoCo 6-DOF Physics", level=2)
+    add_heading_custom(doc, "3.7 Multi-Level Simulation and End-to-End Section 4 Integration", level=2)
     add_rich_paragraph(doc, [
-        "Three complementary simulation layers verified the complete system (",
+        "Four complementary verification layers validated the complete system (",
         ("Table 3.2", {"bold": True}), "):"
     ], space_after=4)
 
@@ -495,6 +495,21 @@ def build_docx():
         ("0.193 m", {"bold": True}), " drift, ", ("14.89°", {"bold": True}),
         " peak tilt), while the 4-UAV 3D <hfield> swarm confirmed collision-free tracking and RTH self-healing (",
         ("42.8 m", {"bold": True}), " eq. min separation; ", ("0 collisions", {"bold": True}), ")."
+    ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
+
+    add_rich_paragraph(doc, [
+        ("4. Section 4 ↔ Section 3 Closed-Loop Integration (integration/, Figure 3.7): ", {"bold": True}),
+        "Directly binding Section 4's ConfirmationGate, wind_forecast.project_perimeter, and trained YOLOv8n ONNX model (v8n_base.onnx, ",
+        ("50.8 FPS", {"bold": True}), ", ", ("21.6 ms", {"bold": True}),
+        " p95 CPU latency) to Section 3's Ray–DEM localizer and APF planner eliminated ",
+        ("100%", {"bold": True}), " of false swarm dispatches across three Hong Kong confusers (",
+        ("0/3", {"bold": True}), " vs. ", ("3/3", {"bold": True}),
+        " RGB-only), geolocated confirmed ignition to ", ("0.39 m", {"bold": True}),
+        " in HK WGS-84 GeoJSON, and improved expanded-fire 15 s downwind-front coverage by ",
+        ("+5.2 pp", {"bold": True}), " (", ("89.7%", {"bold": True}), " vs. ",
+        ("84.6%", {"bold": True}), "; ", ("97.7%", {"bold": True}), " overall; ",
+        ("0 collisions", {"bold": True}), "; ", ("6/6", {"bold": True}),
+        " automated contract tests passing)."
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=6)
 
     add_styled_table(
@@ -550,6 +565,12 @@ def build_docx():
                 [("0.193 m drift; 0 coll.", {"bold": True})],
                 ["S-curve ", ("0.322 m", {"bold": True}), "; sep ", ("42.8 m", {"bold": True}), " eq.; LiDAR ", ("0.04 m", {"bold": True})]
             ],
+            [
+                "Section 4 ↔ 3 Integration (integration/)",
+                "3/3 RGB false; 84.6% front",
+                [("0/3 false; 89.7% front", {"bold": True})],
+                [("+5.2 pp", {"bold": True}), " downwind; ", ("0.39 m", {"bold": True}), " alert; ", ("50.8 FPS", {"bold": True}), " ONNX"]
+            ],
         ],
         col_widths_cm=[5.2, 3.6, 3.6, 4.2],
         center_cols=[1, 2],
@@ -565,8 +586,15 @@ def build_docx():
     add_figure_block(
         doc,
         base / "mujoco_sim" / "outputs" / "mujoco_swarm_showcase.png",
-        [("Figure 3.6. ", {"bold": True}), "Self-created MuJoCo 6-DOF full-physics 3D renders: (a) 1-to-1 industrial 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and ignition summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals and glowing trails; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing. Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 3D FOV-cone (figure_s4_3d_hillside_swarm.png), and HD MP4 demos are included in the repository for oral presentation."],
+        [("Figure 3.6. ", {"bold": True}), "Self-created MuJoCo 6-DOF full-physics 3D renders: (a) 1-to-1 industrial 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and ignition summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals and glowing trails; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing."],
         width_in=6.25
+    )
+
+    add_figure_block(
+        doc,
+        base / "integration" / "outputs" / "figure_s5_end_to_end_integration.png",
+        [("Figure 3.7. ", {"bold": True}), "Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 ConfirmationGate thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live v8n_base.onnx edge latency scorecard. Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 3D FOV-cone (figure_s4_3d_hillside_swarm.png), and HD MP4 demos are included in the repository for oral presentation."],
+        width_in=6.2
     )
 
     # ==================== REFERENCES (APA 6th) ====================
