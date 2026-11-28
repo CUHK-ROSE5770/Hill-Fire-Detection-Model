@@ -1,0 +1,19 @@
+{
+  "name": "Clear Water Bay Country Park, Sai Kung, Hong Kong",
+  "lat_min": 22.2855,
+  "lat_max": 22.3005,
+  "lon_min": 114.2815,
+  "lon_max": 114.2977,
+  "size_ew_m": 1668.59,
+  "size_ns_m": 1661.1,
+  "elev_min_m": 0.0,
+  "elev_max_m": 323.98,
+  "dem_shape": [
+    378,
+    377
+  ],
+  "sat_shape": [
+    2048,
+    2048
+  ]
+}

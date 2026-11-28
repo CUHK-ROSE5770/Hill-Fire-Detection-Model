@@ -4,3 +4,4 @@ __pycache__/
 *.pyc
 .DS_Store
 MUJOCO_LOG.TXT
+section3_system_design/mujoco_sim/cwb_data/tile_cache/
