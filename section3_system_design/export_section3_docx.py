@@ -9,9 +9,9 @@ Features:
   - A4 Hong Kong academic layout (2.2 cm margins, Times New Roman, 1.15 spacing, justified)
   - Clean native Word bold/italic/subscript/superscript math formatting (zero raw LaTeX)
   - Styled Tables (Table 3.1 & Table 3.2) with navy headers, zebra rows, cell padding, cantSplit
-  - All 6 high-resolution 300 DPI self-created figures embedded at full readable width
-    with keep_with_next so captions never detach across page breaks
-  - APA 6th hanging-indent References + subtle running header/footer
+  - All 9 high-resolution 300 DPI self-created figures (Figures 3.1-3.9) embedded at full readable
+    width with keep_with_next so captions never detach across page breaks
+  - APA 6th hanging-indent References + subtle running page-number footer
 """
 
 from pathlib import Path
@@ -39,7 +39,7 @@ def set_cell_shading(cell, fill_hex: str):
     cell._tc.get_or_add_tcPr().append(shading)
 
 
-def set_cell_margins(cell, top=75, bottom=75, left=110, right=110):
+def set_cell_margins(cell, top=70, bottom=70, left=105, right=105):
     tcPr = cell._tc.get_or_add_tcPr()
     tcMar = OxmlElement("w:tcMar")
     for side, val in (("top", top), ("bottom", bottom), ("left", left), ("right", right)):
@@ -81,10 +81,6 @@ def add_run_styled(p, text: str, bold=False, italic=False, sub=False, sup=False,
 
 def add_rich_paragraph(doc, tokens, space_after=6, align=WD_ALIGN_PARAGRAPH.JUSTIFY,
                        left_indent_cm=0.0, first_line_indent_cm=0.0, keep_with_next=False):
-    """
-    tokens: list of strings or tuples (text, style_dict)
-    style_dict keys: bold, italic, sub, sup, size_pt, color, font_name
-    """
     p = doc.add_paragraph()
     p.alignment = align
     pf = p.paragraph_format
@@ -114,8 +110,7 @@ def add_heading_custom(doc, text: str, level: int = 1):
     if level == 1:
         pf.space_before = Pt(6)
         pf.space_after = Pt(8)
-        r = add_run_styled(p, text, bold=True, size_pt=15.0, color=NAVY)
-        # Subtle bottom accent line under main section title
+        add_run_styled(p, text, bold=True, size_pt=15.0, color=NAVY)
         pPr = p._p.get_or_add_pPr()
         pBdr = parse_xml(
             f'<w:pBdr {nsdecls("w")}>'
@@ -171,7 +166,6 @@ def add_styled_table(doc, title: str, headers: list, rows: list, col_widths_cm: 
     table.autofit = False
     set_table_borders(table)
 
-    # Header row
     hdr_row = table.rows[0]
     trPr = hdr_row._tr.get_or_add_trPr()
     trPr.append(OxmlElement("w:tblHeader"))
@@ -182,14 +176,13 @@ def add_styled_table(doc, title: str, headers: list, rows: list, col_widths_cm: 
         cell.width = Cm(col_widths_cm[c_idx])
         cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
         set_cell_shading(cell, NAVY_HEX)
-        set_cell_margins(cell, top=85, bottom=85, left=100, right=100)
+        set_cell_margins(cell, top=80, bottom=80, left=95, right=95)
         p = cell.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER if c_idx in center_cols else WD_ALIGN_PARAGRAPH.LEFT
         p.paragraph_format.space_before = Pt(0)
         p.paragraph_format.space_after = Pt(0)
         add_run_styled(p, h_text, bold=True, size_pt=9.2, color=RGBColor(0xFF, 0xFF, 0xFF))
 
-    # Data rows
     for r_idx, row_data in enumerate(rows):
         row = table.rows[r_idx + 1]
         row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
@@ -200,25 +193,24 @@ def add_styled_table(doc, title: str, headers: list, rows: list, col_widths_cm: 
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
             if bg != "FFFFFF":
                 set_cell_shading(cell, bg)
-            set_cell_margins(cell, top=65, bottom=65, left=100, right=100)
+            set_cell_margins(cell, top=60, bottom=60, left=95, right=95)
             p = cell.paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER if c_idx in center_cols else WD_ALIGN_PARAGRAPH.LEFT
             p.paragraph_format.space_before = Pt(0)
             p.paragraph_format.space_after = Pt(0)
             p.paragraph_format.line_spacing = 1.1
             if isinstance(cell_content, str):
-                add_run_styled(p, cell_content, bold=(c_idx == 0), size_pt=9.0, color=BODY_COLOR)
+                add_run_styled(p, cell_content, bold=(c_idx == 0), size_pt=8.9, color=BODY_COLOR)
             else:
                 for tok in cell_content:
                     if isinstance(tok, str):
-                        add_run_styled(p, tok, size_pt=9.0, color=BODY_COLOR)
+                        add_run_styled(p, tok, size_pt=8.9, color=BODY_COLOR)
                     else:
                         txt, opts = tok
-                        merged = {"size_pt": 9.0, "color": BODY_COLOR}
+                        merged = {"size_pt": 8.9, "color": BODY_COLOR}
                         merged.update(opts)
                         add_run_styled(p, txt, **merged)
 
-    # Small spacer after table
     sp = doc.add_paragraph()
     sp.paragraph_format.space_before = Pt(0)
     sp.paragraph_format.space_after = Pt(4)
@@ -240,7 +232,6 @@ def build_docx():
 
     doc = Document()
 
-    # Configure A4 page layout (2.2 cm margins -> 16.6 cm printable width)
     sec = doc.sections[0]
     sec.page_width = Cm(21.0)
     sec.page_height = Cm(29.7)
@@ -250,7 +241,6 @@ def build_docx():
     sec.right_margin = Cm(2.2)
     add_page_number_footer(sec)
 
-    # Set default Normal style font
     normal_style = doc.styles["Normal"]
     normal_style.font.name = "Times New Roman"
     normal_style.font.size = Pt(10.5)
@@ -260,7 +250,7 @@ def build_docx():
 
     add_rich_paragraph(
         doc,
-        [("Note for team merge: Figures 3.1–3.7 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
+        [("Note for team merge: Figures 3.1–3.9 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
         space_after=8, align=WD_ALIGN_PARAGRAPH.LEFT
     )
 
@@ -269,7 +259,7 @@ def build_docx():
     add_rich_paragraph(doc, [
         "Aligned with the studied autonomous unmanned system framework, our solution integrates four homogeneous multi-rotor UAVs, an Ad-hoc Mesh network, and a GIS-enabled Ground Control Station (GCS) into a closed-loop decentralized swarm (",
         ("Figure 3.1", {"bold": True}),
-        "). Each UAV autonomously executes onboard perception, state estimation, trajectory optimization, and flight control while asynchronously exchanging compact state vectors, B-spline trajectories, and fire alerts with peers. Eliminating central real-time command removes single-point failure: if one UAV loses cellular signal behind a ridge or returns for battery replacement, the remaining aircraft autonomously rebalance coverage without interrupting fire monitoring."
+        "). Each UAV autonomously executes onboard perception, state estimation, trajectory optimization, and flight control while asynchronously exchanging compact state vectors, B-spline trajectories, and georeferenced fire alerts with peers. Eliminating central real-time command removes single-point failure: if one UAV loses cellular signal behind a steep ridge or returns for battery replacement, the remaining aircraft autonomously rebalance coverage without interrupting fire monitoring."
     ])
 
     add_figure_block(
@@ -280,27 +270,31 @@ def build_docx():
     )
 
     # ==================== 3.2 ====================
-    add_heading_custom(doc, "3.2 Hardware Platform, 1-to-1 3D Model, and Mountain Communication", level=2)
+    add_heading_custom(doc, "3.2 Hardware Platform, SimReady 3D Model, and Mountain Communication", level=2)
     add_rich_paragraph(doc, [
         "Each UAV uses a 650 mm woven carbon-fiber X4 airframe with an exact ",
         ("4.50 kg", {"bold": True}),
         " maximum takeoff weight (MTOW)—",
-        ("4.38 kg", {"bold": True}),
-        " structure, avionics, propulsion, and battery; ",
+        ("1.52 kg", {"bold": True}),
+        " carbon airframe and T-skid landing gear; ",
+        ("2.27 kg", {"bold": True}),
+        " four-motor propulsion, 40A ESCs, rotors, and 6S LiPo battery; ",
+        ("0.61 kg", {"bold": True}),
+        " flight/edge compute, navigation, and communication suite; and ",
         ("0.10 kg", {"bold": True}),
-        " active two-axis gimbal; and ",
-        ("0.02 kg", {"bold": True}),
-        " rotors—satisfying Hong Kong CAD Category A2 limits (250 g–7 kg). As itemized in ",
+        " active two-axis gimbal—satisfying Hong Kong CAD Category A2 limits (250 g–7 kg). As itemized in ",
         ("Table 3.1", {"bold": True}),
         " and mirrored module-by-module in our audited SimReady Filament PBR MuJoCo 3D hardware blueprint (",
         ("Figure 3.2", {"bold": True}),
-        ", 42 watertight CAD .obj meshes, 4-channel PBR maps, and 37 multi-part group=\"3\" colliders), a vibration-damped ",
+        ") and six-stage exploded assembly teardown (",
+        ("Figure 3.3", {"bold": True}),
+        "; 42 watertight CAD .obj meshes, 14 four-channel PBR texture maps, and 37 color-coded multi-part group=\"3\" collision primitives), a vibration-damped ",
         ("Pixhawk/PX4 Cube", {"bold": True}),
-        " handles deterministic control while a finned ",
+        " handles deterministic flight control while a finned ",
         ("NVIDIA Jetson Orin Nano", {"bold": True}),
         " runs edge AI and planning. Four arm-mounted ",
         ("40A ESCs", {"bold": True}),
-        " drive brushless motors at exact X4 sites (±0.23 m, ±0.23 m), powered by a fireproof ",
+        " drive vented brushless motors at exact X4 sites (±0.23 m, ±0.23 m), powered by a fireproof ",
         ("6S 16,000 mAh LiPo", {"bold": True}),
         " pack (~40 min endurance). An articulated ",
         ("two-axis stabilized gimbal", {"bold": True}),
@@ -313,27 +307,27 @@ def build_docx():
 
     add_styled_table(
         doc,
-        "Table 3.1. Unified Hardware Specifications and 1-to-1 MuJoCo Model Mapping of Each UAV Unit",
-        ["Subsystem", "Specification / Selected Component", "1-to-1 MuJoCo Representation & Role"],
+        "Table 3.1. Unified Hardware Specifications and 1-to-1 SimReady MuJoCo Model Mapping of Each UAV Unit",
+        ["Subsystem", "Specification / Selected Component", "1-to-1 SimReady MuJoCo Representation & Role"],
         [
             [
-                "Airframe & MTOW",
-                ["650 mm woven carbon-fiber X4; ", ("4.50 kg", {"bold": True}), " MTOW"],
-                "Octagonal plates, 8 CNC standoffs, folding clamps, carbon T-skids; fits HK CAD Cat A2"
+                "Airframe & Gear",
+                ["650 mm woven carbon X4; ", ("4.50 kg", {"bold": True}), " MTOW (", ("1.52 kg", {"bold": True}), " frame/skids)"],
+                "Chamfered plates, 8 CNC standoffs, PDB, folding clamps, carbon T-skids; fits HK CAD Cat A2"
             ],
             [
                 "Propulsion & Power",
-                "4× BLDC + arm-mounted 40A ESCs; fireproof 6S 16 Ah LiPo + PDB",
+                ["4× BLDC + 40A ESCs + NACA props; 6S 16 Ah LiPo (", ("2.27 kg", {"bold": True}), ")"],
                 ["4 individual motor-site actuators (0–24 N + yaw torque); ", ("~40 min", {"bold": True}), ", ", ("8 m/s", {"bold": True}), " at ", ("70 m", {"bold": True}), " AGL"]
             ],
             [
                 "Flight & Edge Compute",
                 "Pixhawk / PX4 Cube (damped) + NVIDIA Jetson Orin Nano",
-                "Distinct damped PX4 cube & finned Jetson deck separating control from AI/planning"
+                "Decoupled damped PX4 (200 Hz control) & 11-fin fan-cooled Jetson (640px edge AI/planning)"
             ],
             [
                 "Perception Payload",
-                "Active 2-axis EO zoom + LWIR thermal gimbal (~58 m FOV radius)",
+                ["Active 2-axis EO zoom + LWIR gimbal (", ("0.10 kg", {"bold": True}), ", ~58 m FOV)"],
                 "Articulated roll/pitch servo joints countering UAV tilt; EO smoke + thermal ΔT check"
             ],
             [
@@ -344,16 +338,23 @@ def build_docx():
             [
                 "Comms & Safety",
                 "Ad-hoc Mesh (dual MIMO, 300 m) + 4G/5G paddle + ADS-B In",
-                "Distinct rear/side antenna assemblies; valley relay & GFS helicopter deconfliction"
+                "Distinct rear/side antenna assemblies; multi-hop valley relay & GFS helicopter deconfliction"
             ],
         ],
-        col_widths_cm=[3.4, 6.2, 7.0],
+        col_widths_cm=[3.3, 6.2, 7.1],
     )
 
     add_figure_block(
         doc,
         base / "mujoco_sim" / "outputs" / "mujoco_uav_annotated_blueprint.png",
-        [("Figure 3.2. ", {"bold": True}), "Self-created Filament PBR (mjrf) 1-to-1 MuJoCo hardware blueprint of the audited SimReady 4.50 kg / 650 mm carbon X4 UAV, showing exact module-by-module correspondence with Table 3.1 across front-3/4 and rear-3/4 studio views."],
+        [("Figure 3.2. ", {"bold": True}), "Self-created Filament PBR (mjrf) 1-to-1 MuJoCo hardware blueprint of the audited SimReady 4.50 kg / 650 mm carbon X4 UAV, illustrating exact module-by-module correspondence with Table 3.1 across front-3/4 and rear-3/4 studio views."],
+        width_in=6.35
+    )
+
+    add_figure_block(
+        doc,
+        base / "mujoco_sim" / "outputs" / "mujoco_uav_exploded_poster.png",
+        [("Figure 3.3. ", {"bold": True}), "Self-created six-batch 3D exploded subsystem teardown rendered in MuJoCo Filament PBR (mjrf), sequentially exposing all 42 watertight CAD components across Table 3.1's six hardware groups (companion 27.6 s animated teardown video mujoco_uav_exploded_breakdown.mp4 and 360° collider turntable mujoco_uav_pbr_turntable.mp4 are provided for oral presentation)."],
         width_in=6.35
     )
 
@@ -371,7 +372,7 @@ def build_docx():
         ") is back-projected using camera intrinsics ",
         ("K", {"bold": True}),
         " and EKF pose to intersect the Hong Kong Lands Department Digital Elevation Model (DEM). Across 200 simulated hillside views (",
-        ("Figure 3.4a–b", {"bold": True}),
+        ("Figure 3.5a–b", {"bold": True}),
         "), Ray–DEM intersection reduced mean geolocation error from ",
         ("20.81 m", {"bold": True}),
         " to ",
@@ -383,11 +384,11 @@ def build_docx():
     add_heading_custom(doc, "3.4 Dynamic Modelling and Cascaded Flight Control", level=2)
     add_rich_paragraph(doc, [
         "Each quadrotor follows 6-DOF rigid-body dynamics actuated by four individual rotor thrusts (0–24 N) and reaction yaw torques via X4 mixing. PX4 executes a two-stage cascaded PID controller (",
-        ("Figure 3.3a", {"bold": True}),
+        ("Figure 3.4a", {"bold": True}),
         ")—outer position/velocity loop feeding inner attitude/rate stabilization—while active two-axis gimbal servos cancel airframe tilt to keep optics horizon-locked. An Extended State Observer (ESO) provides wind-gust feedforward alongside ±15° tilt clamping, anti-windup, and thrust saturation limits. Under a ",
         ("10 m/s", {"bold": True}),
         " ridge crosswind (",
-        ("Figure 3.3b–d", {"bold": True}),
+        ("Figure 3.4b–d", {"bold": True}),
         "), PID+ESO cut peak hover drift by ",
         ("73.3%", {"bold": True}),
         " (", ("0.25 m", {"bold": True}), " vs. ", ("0.93 m", {"bold": True}),
@@ -399,7 +400,7 @@ def build_docx():
     add_figure_block(
         doc,
         base / "outputs" / "figure_s2_cascaded_pid_control.png",
-        [("Figure 3.3. ", {"bold": True}), "Self-created two-stage cascaded PID + ESO control block diagram (a) and nonlinear 6-DOF 10 m/s ridge-gust rejection benchmark comparing standard PID against proposed PID+ESO (b–d)."],
+        [("Figure 3.4. ", {"bold": True}), "Self-created two-stage cascaded PID + ESO control block diagram (a) and nonlinear 6-DOF 10 m/s ridge-gust rejection benchmark comparing standard PID against proposed PID+ESO (b–d)."],
         width_in=6.3
     )
 
@@ -417,13 +418,13 @@ def build_docx():
         " and RMS jerk by ",
         ("78.8%", {"bold": True}),
         " over piecewise-linear turns (",
-        ("Figure 3.4c", {"bold": True}), ")."
+        ("Figure 3.5c", {"bold": True}), ")."
     ])
 
     add_figure_block(
         doc,
         base / "outputs" / "figure_s3_ray_dem_minsnap.png",
-        [("Figure 3.4. ", {"bold": True}), "Self-created validation of Ray–DEM hillside geolocation across 200 viewpoints (a–b) and 7th-order ", ("C", {"italic": True}), ("4", {"sup": True}), " minimum-snap patrol smoothness against piecewise-linear cornering (c)."],
+        [("Figure 3.5. ", {"bold": True}), "Self-created validation of Ray–DEM hillside geolocation across 200 viewpoints (a–b) and 7th-order ", ("C", {"italic": True}), ("4", {"sup": True}), " minimum-snap patrol smoothness against piecewise-linear cornering (c)."],
         width_in=6.35
     )
 
@@ -465,7 +466,7 @@ def build_docx():
     ], space_after=4)
 
     add_rich_paragraph(doc, [
-        ("1. 2.5D/3D Hillside Benchmark (swarm_sim.py, swarm_3d_sim.py, Figure 3.5): ", {"bold": True}),
+        ("1. 2.5D/3D Hillside Benchmark (swarm_sim.py, swarm_3d_sim.py, Figure 3.6): ", {"bold": True}),
         "Over a 500 m × 500 m Hong Kong DEM with a monsoon-driven elliptical fire spread model (Rothermel, 1972), the 4-UAV swarm detected ignition in ",
         ("13.0 s", {"bold": True}), " vs. ", ("148.0 s", {"bold": True}),
         " for a single UAV (", ("-91.2%", {"bold": True}), ") and sustained ",
@@ -489,10 +490,10 @@ def build_docx():
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
 
     add_rich_paragraph(doc, [
-        ("3. SimReady MuJoCo 6-DOF Rigid-Body Physics (mujoco_sim/, Todorov et al., 2012, Figure 3.6): ", {"bold": True}),
+        ("3. SimReady MuJoCo 6-DOF Rigid-Body Physics (mujoco_sim/, Todorov et al., 2012, Figure 3.7): ", {"bold": True}),
         "The standalone SimReady UAV asset passed all 7 static/PBR/mesh hygiene checks (",
         ("0 warnings", {"bold": True}), ", ", ("0", {"bold": True}), " collider ray gaps, ",
-        ("-0.01 mm", {"bold": True}), " resting hover) and 10 physical drop, articulation, and thin-slab impact scenarios. At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (",
+        ("-0.008 mm", {"bold": True}), " resting hover) and 10 physical drop, articulation, and thin-slab impact scenarios. At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (",
         ("0.322 m", {"bold": True}), " RMSE) and 10 m/s gust rejection (",
         ("0.193 m", {"bold": True}), " drift, ", ("14.89°", {"bold": True}),
         " peak tilt), while the 4-UAV 3D <hfield> swarm confirmed collision-free tracking and RTH self-healing (",
@@ -500,18 +501,23 @@ def build_docx():
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
 
     add_rich_paragraph(doc, [
-        ("4. Section 4 ↔ Section 3 Closed-Loop Integration (integration/, Figure 3.7): ", {"bold": True}),
+        ("4. Section 4 ↔ Section 3 Closed-Loop Integration & Live FPV Mission (integration/, Figures 3.8–3.9): ", {"bold": True}),
         "Directly binding Section 4's ConfirmationGate, wind_forecast.project_perimeter, and upgraded 640×640 YOLOv8n ONNX detector (v8n_aerial_aug.onnx, ",
         ("48.5 FPS", {"bold": True}), ", ", ("24.4 ms", {"bold": True}),
         " p95 CPU latency on 720p EO input) to Section 3's Ray–DEM localizer and APF planner eliminated ",
         ("100%", {"bold": True}), " of false swarm dispatches across three Hong Kong confusers (",
         ("0/3", {"bold": True}), " vs. ", ("3/3", {"bold": True}),
         " RGB-only), geolocated confirmed ignition to ", ("0.39 m", {"bold": True}),
-        " in HK WGS-84 GeoJSON, and improved expanded-fire 15 s downwind-front coverage by ",
+        " in HK WGS-84 GeoJSON, and boosted expanded-fire 15 s downwind-front coverage by ",
         ("+5.2 pp", {"bold": True}), " (", ("89.7%", {"bold": True}), " vs. ",
         ("84.6%", {"bold": True}), "; ", ("97.7%", {"bold": True}), " overall; ",
-        ("0 collisions", {"bold": True}), "; ", ("6/6", {"bold": True}),
-        " automated contract tests passing)."
+        ("6/6", {"bold": True}), " automated contract tests passing). Running v8n_aerial_aug.onnx live on UAV-3's stabilized MuJoCo EO/LWIR gimbal feed (",
+        ("Figure 3.9", {"bold": True}), ") further demonstrated ", ("0", {"bold": True}),
+        " false alarms during ridge patrol, autonomous confirmation and intercept (",
+        ("87.8%", {"bold": True}), " post-confirm live detection rate; ",
+        ("50.7 FPS", {"bold": True}), " / ", ("19.7 ms", {"bold": True}),
+        " in the multi-camera director cut), and collision-free 4-UAV APF tracking + UAV-2 RTH relay (",
+        ("44.7 m", {"bold": True}), " min separation; ", ("0 collisions", {"bold": True}), ")."
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=6)
 
     add_styled_table(
@@ -562,41 +568,54 @@ def build_docx():
                 [("-78.8%", {"bold": True}), " jerk; ", ("-49.8%", {"bold": True}), " peak accel"]
             ],
             [
-                "MuJoCo 6-DOF Physics (mujoco_sim/)",
-                "SimReady 7+10 audit + <hfield>",
+                "SimReady MuJoCo 6-DOF Physics (mujoco_sim/)",
+                "7+10 audit + <hfield>",
                 [("PASS; 0.193 m; 0 coll.", {"bold": True})],
                 ["S-curve ", ("0.322 m", {"bold": True}), "; sep ", ("42.5 m", {"bold": True}), " eq.; LiDAR ", ("0.04 m", {"bold": True})]
             ],
             [
-                "Section 4 ↔ 3 Integration (integration/)",
+                "Section 4 ↔ 3 Closed-Loop (integration/)",
                 "3/3 RGB false; 84.6% front",
                 [("0/3 false; 89.7% front", {"bold": True})],
                 [("+5.2 pp", {"bold": True}), " downwind; ", ("0.39 m", {"bold": True}), " alert; ", ("48.5 FPS", {"bold": True}), " (640px)"]
             ],
+            [
+                "Live 640px EO/LWIR FPV + Hybrid Swarm",
+                "Patrol → Detect → Relay",
+                [("0 false; 44.7 m; 0 coll.", {"bold": True})],
+                [("50.7 FPS", {"bold": True}), " (19.7 ms); ", ("87.8%", {"bold": True}), " live lock; ", ("6/6", {"bold": True}), " tests"]
+            ],
         ],
-        col_widths_cm=[5.2, 3.6, 3.6, 4.2],
+        col_widths_cm=[5.2, 3.5, 3.6, 4.3],
         center_cols=[1, 2],
     )
 
     add_figure_block(
         doc,
         base / "outputs" / "figure4_swarm_simulation.png",
-        [("Figure 3.5. ", {"bold": True}), "Self-created 2.5D multi-UAV cooperative simulation results: (a) Stage 1→2 Voronoi patrol and fire summon; (b) Stage 3 tangent RTH detour of UAV-2 and 3-UAV self-healing; (c) real-time perimeter coverage comparison; (d) inter-UAV and fire-core safety clearance verification."],
+        [("Figure 3.6. ", {"bold": True}), "Self-created 2.5D multi-UAV cooperative simulation results: (a) Stage 1→2 Voronoi patrol and fire summon; (b) Stage 3 tangent RTH detour of UAV-2 and 3-UAV self-healing; (c) real-time perimeter coverage comparison; (d) inter-UAV and fire-core safety clearance verification."],
         width_in=6.05
     )
 
     add_figure_block(
         doc,
         base / "mujoco_sim" / "outputs" / "mujoco_swarm_showcase.png",
-        [("Figure 3.6. ", {"bold": True}), "Self-created MuJoCo 6-DOF full-physics 3D renders: (a) 1-to-1 industrial 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and ignition summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals and glowing trails; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing."],
+        [("Figure 3.7. ", {"bold": True}), "Self-created MuJoCo 6-DOF full-physics 3D renders: (a) Filament PBR SimReady 4.50 kg UAV model; (b) Stage 1→2 hillside patrol and volumetric fire summon; (c) Stage 2 4-UAV APF perimeter ring with stabilized EO/LWIR gimbals; (d) Stage 3 UAV-2 tangent RTH descent and 3-UAV self-healing."],
         width_in=6.25
     )
 
     add_figure_block(
         doc,
         base / "integration" / "outputs" / "figure_s5_end_to_end_integration.png",
-        [("Figure 3.7. ", {"bold": True}), "Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 ConfirmationGate thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live 640×640 v8n_aerial_aug.onnx edge latency scorecard. Companion Filament PBR 360° turntable, 6-view audit sheet, Monte Carlo (figure_s1_monte_carlo_ablation.png), and HD FPV/hybrid MP4 demos are included in the repository for oral presentation."],
+        [("Figure 3.8. ", {"bold": True}), "Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 ConfirmationGate thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live 640×640 v8n_aerial_aug.onnx edge latency scorecard."],
         width_in=6.2
+    )
+
+    add_figure_block(
+        doc,
+        base / "integration" / "outputs" / "hybrid_director_storyboard.png",
+        [("Figure 3.9. ", {"bold": True}), "Self-created 6-frame storyboard from the unified 22.9 s multi-camera closed-loop demonstration (hybrid_swarm_fpv_demo.mp4), showing seamless transition from 4-UAV hillside patrol (1–2) into UAV-3's live EO/LWIR gimbal executing 640×640 v8n_aerial_aug.onnx + thermal confirmation and autonomous fire intercept (3, 5), followed by 4-UAV APF perimeter tracking and UAV-2 tangent RTH self-healing with live FPV picture-in-picture (4, 6). Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 6-view SimReady audit (mujoco_uav_6view_inspection.png), and six HD MP4 presentation videos are archived in the repository."],
+        width_in=6.35
     )
 
     # ==================== REFERENCES (APA 6th) ====================
@@ -635,7 +654,7 @@ def build_docx():
             doc, ref_tokens,
             space_after=4,
             align=WD_ALIGN_PARAGRAPH.LEFT,
-            left_indent_cm=1.27,         # Standard APA 0.5-inch hanging indent
+            left_indent_cm=1.27,
             first_line_indent_cm=-1.27,
         )
 
