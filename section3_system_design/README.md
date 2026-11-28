@@ -42,4 +42,4 @@ python3 swarm_3d_sim.py
 | Minimum-Snap Patrol RMS Jerk (`Linear` vs `Min-Snap`) | 1.98 m/s³ | **0.42 m/s³** | **-78.8%** |
 | SimReady MuJoCo 6-DOF Physics (`mujoco_sim/`) | 7+10 audit + `<hfield>` | **PASS; 0.193 m; 0 coll.** | S-curve **0.322 m**; sep **42.5 m** eq.; LiDAR **0.04 m** |
 | Section 4 ↔ 3 Integration (`integration/`) | 3/3 RGB false; 84.6% front | **0/3 false; 89.7% front** | **+5.2 pp** downwind; **0.39 m** alert; **48.5 FPS** (640px) |
-| 1:1 Clear Water Bay Full Mission (`mujoco_sim/`) | 1.66 km DEM · 1,148 trees | **9.3 s lock; 1.15 m; 0 coll.** | **43.0 FPS** (`23.2 ms`); **44.6 m** sep; **2-hop** relay |
+| 1:1 Clear Water Bay Full Mission (`mujoco_sim/`) | 1.66 km DEM · 1,148 trees | **9.3 s lock; 1.15 m; 0 coll.** | **34.4 FPS** (`29.1 ms`); **44.6 m** sep; **2-hop** relay |

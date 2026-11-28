@@ -527,8 +527,8 @@ def build_docx():
         " subtropical trees, a rooftop Fire Station GCS, and two ", ("8.6 m", {"bold": True}),
         " HK FSD fire engines verified the full rooftop-launch-to-suppression chain in a standalone ",
         ("65.0 s", {"bold": True}),
-        " mission film (separated from the hardware modeling videos, with distance-adaptive 3D quadrotor rendering in wide overviews). Live v8n_aerial_aug.onnx (",
-        ("23.2 ms", {"bold": True}), " mean / ", ("43.0 FPS", {"bold": True}),
+        " mission film (separated from the hardware modeling videos, with distance-adaptive 3D overview quadrotors and continuous 3D overview-to-FPV gimbal transitions). Live v8n_aerial_aug.onnx (",
+        ("29.1 ms", {"bold": True}), " mean / ", ("34.4 FPS", {"bold": True}),
         ") confirmed ignition at ", ("9.3 s", {"bold": True}), " (", ("1.15 m", {"bold": True}),
         " Ray–DEM WGS-84 error), completed bidirectional RF alert/ACK transmission and two-hop UAV-3 (+74 m AGL) Ad-hoc Mesh relay to the Fire Station GCS mast for FSD dispatch, and maintained ",
         ("44.6 m", {"bold": True}), " minimum inter-UAV separation with ", ("0 collisions", {"bold": True}), "."
@@ -603,7 +603,7 @@ def build_docx():
                 "1:1 Clear Water Bay Full Mission (mujoco_sim/)",
                 "1.66 km DEM · 1,148 trees",
                 [("9.3 s lock; 1.15 m; 0 coll.", {"bold": True})],
-                [("43.0 FPS", {"bold": True}), " (23.2 ms); ", ("44.6 m", {"bold": True}), " sep; ", ("2-hop", {"bold": True}), " relay"]
+                [("34.4 FPS", {"bold": True}), " (29.1 ms); ", ("44.6 m", {"bold": True}), " sep; ", ("2-hop", {"bold": True}), " relay"]
             ],
         ],
         col_widths_cm=[5.2, 3.5, 3.6, 4.3],

@@ -5,14 +5,14 @@ ROSE5770 Standalone 1:1 Clear Water Bay Mission Demonstration Film (TRUE 1:1 MET
     and `mujoco_uav_pbr_turntable.mp4`) with ZERO opening intro video or studio match-cut.
   - Direct Clear Water Bay Fire Station Rooftop Launch -> 65.0 s Product-Film Narrative:
     Shot 1 (0.0-5.6s)   : Direct Rooftop Pad Hero Reveal & Liftoff -> 1:1 Clear Water Bay Macro Reveal
-    Shot 2 (5.6-9.2s)   : Smooth Focus onto Scout UAV-0 Skimming Subtropical Forest Canopy
+    Shot 2 (5.6-9.2s)   : Canopy Focus -> Seamless 3D Dive-In Behind Scout UAV-0 into Gimbal FPV
     Shot 3 (9.2-14.4s)  : Single Clean FPV Fire Detection -> Glowing Fire Box + 2.8 s PAUSE
-    Shot 4 (14.4-19.2s) : Locked Wide Angle -> Precision RF Alert Uplink, Mast Lock & GCS ACK Handshake
+    Shot 4 (14.4-19.2s) : Smooth Dissolve -> Locked Wide Angle Precision RF Alert Uplink & GCS ACK
     Shot 5A (19.2-24.0s): Locked High-Angle Overview -> Path Planning BASIS [4.8 s PAUSED]
     Shot 5B (24.0-31.2s): Same Locked Overview -> Live 3D Route Unroll + Planning FEATURES [3.8 s PAUSED]
-    Shot 6 (31.2-39.6s) : Wide Angle Synchronized 3-UAV Rooftop Takeoff -> 4-UAV Ad-Hoc Mesh Convergence
-    Shot 7 (39.6-46.6s) : Direct Cut -> Single-UAV Stabilized FPV Wildfire Tracking
-    Shot 8 (46.6-53.6s) : Locked Wide Angle -> Multi-Hop Ad-Hoc Mesh Relay (UAV-3 -> GCS) + 2x HK FSD Engines
+    Shot 6 (31.2-40.5s) : Synchronized Rooftop Launch -> 4-UAV Ad-Hoc Mesh -> Seamless 3D Dive-In to UAV-0
+    Shot 7 (40.5-46.6s) : Stabilized Single-UAV FPV Wildfire Tracking with Peer 3D Swarm Sync
+    Shot 8 (46.6-53.6s) : Seamless 3D Pull-Out -> Multi-Hop Ad-Hoc Mesh Relay (UAV-3 -> GCS) + 2x HK FSD Engines
     Shot 9 (53.6-65.0s) : Parabolic Water Suppression -> Fire Completely Vanishes (0%) -> Clean Finale
 """
 
@@ -115,6 +115,105 @@ def lerp_vec(a: np.ndarray, b: np.ndarray, u: float) -> np.ndarray:
 def lerp_angle_deg(a0: float, a1: float, u: float) -> float:
     diff = (a1 - a0 + 180.0) % 360.0 - 180.0
     return a0 + diff * u
+
+
+def _fwd_from_az_el(az_deg: float, el_deg: float) -> np.ndarray:
+    az, el = math.radians(az_deg), math.radians(el_deg)
+    return np.array([math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)], dtype=float)
+
+
+def build_overview_to_fpv_dive_camera(
+    start_lookat: np.ndarray,
+    start_dist: float,
+    start_el_deg: float,
+    start_az_deg: float,
+    uav_pos: np.ndarray,
+    az_fpv_deg: float,
+    el_fpv_deg: float,
+    fire_aim: np.ndarray,
+    u: float,
+    *,
+    final_chase_dist: float = 2.4,
+) -> tuple[mujoco.MjvCamera, float, float]:
+    """
+    Continuous 3D spherical-log camera dive from wide overview smoothly behind UAV-0
+    and right into its stabilized EO/LWIR gimbal line-of-sight toward the wildfire.
+    Exact C0/C1 continuity at u=0 (overview pose) and u=1 (aligned gimbal chase pose).
+    Pass u = 1.0 - pull_u for symmetric seamless pull-out back to overview!
+    """
+    u_s = smootherstep(u)
+    fwd0 = _fwd_from_az_el(start_az_deg, start_el_deg)
+    eye0 = start_lookat - start_dist * fwd0
+
+    rel0 = eye0 - uav_pos
+    r0 = max(float(np.linalg.norm(rel0)), 1.0)
+    az_rel0 = math.degrees(math.atan2(-rel0[1], -rel0[0]))
+    el_rel0 = math.degrees(math.atan2(-rel0[2], max(1e-6, math.hypot(rel0[0], rel0[1]))))
+
+    fwd_fpv = _fwd_from_az_el(az_fpv_deg, el_fpv_deg)
+    r_cur = lerp_log(r0, final_chase_dist, u_s)
+    az_eye = lerp_angle_deg(az_rel0, az_fpv_deg, u_s)
+    el_eye = lerp(el_rel0, el_fpv_deg - 4.0, u_s)
+    eye_cur = uav_pos - r_cur * _fwd_from_az_el(az_eye, el_eye)
+
+    # Smooth quadratic Bezier target: start_lookat -> UAV-0 lock -> aligned fire gaze
+    tgt_end = eye_cur + 120.0 * fwd_fpv
+    tgt_mid = uav_pos + 0.14 * (fire_aim - uav_pos)
+    tgt_cur = ((1.0 - u_s) ** 2) * start_lookat + 2.0 * (1.0 - u_s) * u_s * tgt_mid + (u_s ** 2) * tgt_end
+
+    v_dir = tgt_cur - eye_cur
+    v_dir /= max(float(np.linalg.norm(v_dir)), 1e-6)
+    az_cur = math.degrees(math.atan2(v_dir[1], v_dir[0]))
+    el_cur = math.degrees(math.atan2(v_dir[2], max(1e-6, math.hypot(v_dir[0], v_dir[1]))))
+
+    cam = mujoco.MjvCamera()
+    cam.distance = 1.0
+    cam.lookat[:] = eye_cur + v_dir
+    cam.azimuth = az_cur
+    cam.elevation = el_cur
+    fovy_cur = lerp(FOVY_WIDE, FOVY_FPV, u_s)
+    return cam, fovy_cur, r_cur
+
+
+def draw_uav_dive_lock_bracket(
+    im: Image.Image,
+    uav_screen_uv: tuple[float, float] | None,
+    u_dive: float,
+    label: str,
+    fonts: dict,
+):
+    """Subtle aerospace target acquisition bracket pulsing on UAV-0 during overview-to-FPV dive-in."""
+    if uav_screen_uv is None:
+        return
+    # Fade in quickly as dive begins, fade out cleanly before optical dissolve into FPV reticle
+    alpha = smoothstep(u_dive / 0.16) * (1.0 - smoothstep((u_dive - 0.66) / 0.18))
+    if alpha <= 0.02:
+        return
+    ix, iy = int(round(uav_screen_uv[0])), int(round(uav_screen_uv[1]))
+    if not (50 < ix < WIDTH - 50 and 50 < iy < HEIGHT - 50):
+        return
+    a255 = int(255 * alpha)
+    rad = int(lerp(36, 78, smoothstep(u_dive)))
+    cl = max(12, rad // 3)
+    ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    col = (72, 228, 255, a255)
+    x1, y1, x2, y2 = ix - rad, iy - int(rad * 0.72), ix + rad, iy + int(rad * 0.72)
+    for (ax, ay, bx, by) in [
+        (x1, y1, x1 + cl, y1), (x1, y1, x1, y1 + cl),
+        (x2, y1, x2 - cl, y1), (x2, y1, x2, y1 + cl),
+        (x1, y2, x1 + cl, y2), (x1, y2, x1, y2 - cl),
+        (x2, y2, x2 - cl, y2), (x2, y2, x2, y2 - cl),
+    ]:
+        d.line([(ax, ay), (bx, by)], fill=col, width=2)
+    tb = d.textbbox((0, 0), label, font=fonts["mono_sm"])
+    tw, th = tb[2] - tb[0], tb[3] - tb[1]
+    tx = max(24, min(WIDTH - tw - 32, ix - tw // 2))
+    ty = max(58, y1 - th - 14)
+    d.rounded_rectangle([tx - 8, ty - 4, tx + tw + 8, ty + th + 4], radius=6,
+                        fill=(10, 15, 24, int(196 * alpha)), outline=(72, 228, 255, int(220 * alpha)), width=1)
+    d.text((tx, ty), label, fill=(242, 252, 255, a255), font=fonts["mono_sm"])
+    im.paste(Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB"))
 
 
 def rotmat_to_mj_quat(R: np.ndarray) -> np.ndarray:
@@ -867,6 +966,7 @@ def draw_ground_orchestration_and_swarm_3d(
     show_trails: bool = False,
     show_fov_cones: bool = False,
     cam_dist: float = 200.0,
+    mesh_alpha: float = 1.0,
 ):
     sp_z = dem.eval_z(float(START_POINT_XY[0]), float(START_POINT_XY[1]))
     roof_z = sp_z + STATION_ROOF_H
@@ -973,17 +1073,18 @@ def draw_ground_orchestration_and_swarm_3d(
                 )
 
     # 5. Clean 4-Node Perimeter Ad-Hoc Mesh Ring (hair-thin dashed links + slender micro-packet bursts!)
-    if show_mesh_comms and len(active_uavs) >= 2:
+    ma = float(np.clip(mesh_alpha, 0.0, 1.0))
+    if show_mesh_comms and ma > 0.02 and len(active_uavs) >= 2:
         ring_pairs = [(0, 1), (1, 3), (3, 2), (2, 0)] if len(active_uavs) == 4 else [(active_uavs[k], active_uavs[(k + 1) % len(active_uavs)]) for k in range(len(active_uavs))]
         for idx_p, (i, j) in enumerate(ring_pairs):
             p1, p2 = positions[i], positions[j]
             if float(np.linalg.norm(p1 - p2)) < 420.0:
-                add_line_geom(scn, p1, p2, max(0.09, 0.16 * w_scale), [0.24, 0.92, 1.00, 0.56], emission=0.88)
+                add_line_geom(scn, p1, p2, max(0.09, 0.16 * w_scale), [0.24, 0.92, 1.00, 0.56 * ma], emission=0.88)
                 for kp in range(2):
                     uf = (t_anim * 0.72 + 0.25 * idx_p + 0.50 * kp) % 1.0
                     pa = lerp_vec(p1, p2, max(0.0, uf - 0.045))
                     pb = lerp_vec(p1, p2, uf)
-                    add_line_geom(scn, pa, pb, max(0.14, 0.26 * w_scale), [0.84, 1.00, 1.00, 0.96], emission=1.0)
+                    add_line_geom(scn, pa, pb, max(0.14, 0.26 * w_scale), [0.84, 1.00, 1.00, 0.96 * ma], emission=1.0)
 
 
 def draw_fsd_water_jets_1to1(scn, dem: ClearWaterBayDEM, t_anim: float, truck_positions: list[np.ndarray], fire_center: np.ndarray, jet_power: float):
@@ -1659,15 +1760,18 @@ def run_cwb_cinema(proof_only: bool = False):
     T_ROOF_HERO_END   = 1.4    # Shot 1a: Direct 1:1 Fire Station Rooftop Pad #0 Hero Reveal & Spool-Up
     T_SCOUT_LAUNCH    = 1.6    # Scout UAV-0 lifts off gracefully from rooftop!
     T_MACRO_END       = 5.6    # Shot 1b: Single smooth exponential pull-back -> 1.66 km Clear Water Bay!
-    T_FPV1_START      = 9.2    # Shot 2 (5.6-9.2s): Calm zoom onto Scout UAV-0 -> Cut to Shot 3 FPV!
-    T_FPV1_PAUSE      = 11.6   # Shot 3a (9.2-11.6s): Live FPV fire lock -> 3b PAUSE (11.6-14.4s = 2.8s hold!)
-    T_DATA_RETURN1    = 14.4   # Shot 4 (14.4-19.2s): Locked wide angle -> Precision RF Uplink, Mast Lock & GCS ACK!
+    T_DIVE1_START     = 7.7    # Shot 2b (7.7-9.2s): Seamless 3D dive-in behind UAV-0 into EO/LWIR gimbal FPV!
+    T_FPV1_START      = 9.2    # Shot 3a (9.2-11.6s): Live FPV fire lock -> 3b PAUSE (11.6-14.4s = 2.8s hold!)
+    T_FPV1_PAUSE      = 11.6
+    T_DATA_RETURN1    = 14.4   # Shot 4 (14.4-19.2s): Smooth dissolve -> Precision RF Uplink, Mast Lock & GCS ACK!
     T_PLAN_BASIS      = 19.2   # Shot 5A (19.2-24.0s): Locked bird's-eye overview -> Planning BASIS (PAUSED!)
     T_PLAN_FEATURES   = 24.0   # Shot 5B (24.0-31.2s): Same locked overview -> 3D Routes unroll (24-27.4) + PAUSE (27.4-31.2)!
     T_SWARM_LAUNCH    = 31.2   # Shot 6a (31.2-35.6s): Wide angle Fire Station rooftop 3-UAV synchronized launch!
-    T_SWARM_WIDE      = 35.6   # Shot 6b (35.6-39.6s): Wide angle 4-UAV convergence & Ad-Hoc Mesh comms!
-    T_FPV2_TRACK      = 39.6   # Shot 7 (39.6-46.6s): Direct cut -> Single-UAV FPV wildfire tracking!
-    T_FINAL_RETURN    = 46.6   # Shot 8 (46.6-53.6s): Locked wide angle -> Multi-Hop Relay + 2x HK FSD Trucks Entering!
+    T_SWARM_WIDE      = 35.6   # Shot 6b (35.6-38.5s): Wide angle 4-UAV convergence & Ad-Hoc Mesh comms!
+    T_DIVE2_START     = 38.5   # Shot 6c (38.5-40.5s): Seamless 3D spiral dive-in from 4-UAV overview into UAV-0 FPV!
+    T_FPV2_TRACK      = 40.5   # Shot 7 (40.5-46.6s): Stabilized Single-UAV FPV wildfire tracking!
+    T_FINAL_RETURN    = 46.6   # Shot 8 (46.6-53.6s): Seamless 3D pull-out -> Multi-Hop Relay + 2x HK FSD Trucks Entering!
+    T_PULLOUT2_END    = 47.7
     T_SUPPRESS_SHOT   = 53.6   # Shot 9a (53.6-59.8s): Calm medium-wide suppression -> Fire completely disappears!
     T_WATER_START     = 53.8
     T_WATER_STOP      = 58.1
@@ -1693,6 +1797,8 @@ def run_cwb_cinema(proof_only: bool = False):
     best_fire_conf: float = 0.0
     frozen_fpv_eo: np.ndarray | None = None
     frozen_fpv_lwir: np.ndarray | None = None
+    last_fpv1_pause_frame: np.ndarray | None = None
+    last_fpv2_frame: np.ndarray | None = None
 
     gimbal_az = math.radians(-145.0)
     gimbal_el = math.radians(-21.0)
@@ -1712,19 +1818,32 @@ def run_cwb_cinema(proof_only: bool = False):
     proof_targets = [
         ("01_rooftop_pad",         1.05, "1. Clear Water Bay Rooftop Launch Pad"),
         ("02_macro_reveal",        4.80, "2. 1:1 Clear Water Bay Macro Reveal"),
-        ("03_forest_patrol",       8.10, "3. Scout UAV-0 Canopy Patrol Focus"),
+        ("03_forest_patrol",       7.55, "3. Scout UAV-0 Canopy Patrol Focus"),
         ("04_fpv_fire_pause",     12.80, "4. Single FPV Fire Lock [PAUSED]"),
         ("05_wide_data_return",   18.10, "5. RF Alert Uplink & GCS Handshake"),
         ("06_plan_basis_pause",   21.60, "6. Path Planning: Basis [PAUSED]"),
         ("07_plan_routes_pause",  28.80, "7. Path Planning: 3D Features [PAUSED]"),
         ("08_wide_rooftop_launch",32.85, "8. Wide Angle: 3-UAV Rooftop Launch"),
-        ("09_swarm_mesh_wide",    38.00, "9. Wide Angle: 4-UAV Ad-Hoc Mesh"),
-        ("10_fpv_tracking",       43.20, "10. Direct Cut: Single-UAV FPV Track"),
+        ("09_swarm_mesh_wide",    37.80, "9. Wide Angle: 4-UAV Ad-Hoc Mesh"),
+        ("10_fpv_tracking",       43.20, "10. Dive-In -> Single-UAV FPV Track"),
         ("11_wide_return_trucks", 49.40, "11. Multi-Hop Relay & HK FSD Dispatch"),
         ("12_extinguished",       59.20, "12. Suppression -> Fire Vanishes (0%)"),
     ]
     proof_frames: dict[str, tuple[float, np.ndarray]] = {}
     proof_ts = [pt[1] for pt in proof_targets]
+    # Extra transition proof targets (saved only in --proof-only mode to visually verify smooth 3D dive-ins!)
+    trans_targets = [
+        ("t1_start", 7.80, "Dive 1 (Start · 7.8s)"),
+        ("t1_mid",   8.35, "Dive 1 (Behind UAV-0 · 8.4s)"),
+        ("t1_close", 8.75, "Dive 1 (Gimbal Approach · 8.8s)"),
+        ("t1_lock",  9.05, "Dive 1 (Optical Lock · 9.1s)"),
+        ("t2_start", 38.65, "Dive 2 (Mesh Lock · 38.7s)"),
+        ("t2_mid",   39.35, "Dive 2 (3D Spiral Swoop · 39.4s)"),
+        ("t2_close", 39.95, "Dive 2 (Over UAV-0 · 40.0s)"),
+        ("t2_lock",  40.30, "Dive 2 (FPV Gimbal Lock · 40.3s)"),
+    ]
+    trans_frames: dict[str, np.ndarray] = {}
+    trans_ts = [tt[1] for tt in trans_targets] if proof_only else []
 
     final_mp4 = out_dir / "ROSE5770_ClearWaterBay_Mission_Demo.mp4"
     writer = None
@@ -1974,7 +2093,7 @@ def run_cwb_cinema(proof_only: bool = False):
             in_fpv2_track = (T_FPV2_TRACK <= vt < T_FINAL_RETURN)
             in_fpv = in_fpv1_live or in_fpv1_pause or in_fpv2_track
 
-            near_proof = any(abs(vt - pt) < 0.04 for pt in proof_ts)
+            near_proof = any(abs(vt - pt) < 0.04 for pt in proof_ts) or any(abs(vt - tt) < 0.04 for tt in trans_ts)
             # In proof-only mode, still run ONNX during Shot 3a (9.2-11.6s) to capture real fire confirmation + pause frame!
             need_ai_capture = (in_fpv1_live and (not proof_only or f_idx % 2 == 0))
             if proof_only and not near_proof and not need_ai_capture:
@@ -1997,42 +2116,37 @@ def run_cwb_cinema(proof_only: bool = False):
             cam_fpv.lookat[:] = cam_orig + fwd_fpv
             cam_fpv.azimuth = math.degrees(az_cam)
             cam_fpv.elevation = math.degrees(el_cam)
+            fire_aim_now = np.array([f_center[0], f_center[1], f_gnd_z + 10.0])
 
             t_global = vt
             burn_area_m2 = math.pi * fa * fb * 0.85
             perim_len_m = math.pi * (3 * (fa + fb) - math.sqrt((3 * fa + fb) * (fa + 3 * fb))) * 1.15
 
-            if in_fpv:
-                if in_fpv1_pause and frozen_fpv_eo is not None and frozen_fpv_lwir is not None:
-                    # Rock-solid crisp PAUSE frame — zero flicker, pulsing glowing fire box + smooth Keynote card!
-                    pause_u = (vt - T_FPV1_PAUSE) / max(T_DATA_RETURN1 - T_FPV1_PAUSE, 1e-6)
-                    out_frame = compose_product_fpv_frame(
-                        frozen_fpv_eo, frozen_fpv_lwir,
-                        mode="PAUSE", pause_u=pause_u, t_anim=vt,
-                        primary_fire_box=best_fire_box, primary_fire_conf=best_fire_conf,
-                        fire_confirmed=True, geo_wgs84=geo_wgs84, geo_err_m=geo_err_m,
-                        burn_area_m2=burn_area_m2, perim_len_m=perim_len_m, peer_tags=[], fonts=fonts,
+            def _render_live_fpv(is_track: bool, run_ai: bool = True) -> np.ndarray:
+                nonlocal fire_confirmed, confirm_video_t, geo_wgs84, geo_err_m
+                nonlocal best_fire_box, best_fire_conf, frozen_fpv_eo, frozen_fpv_lwir, ai_step_id
+                model.vis.global_.fovy = FOVY_FPV
+                r_main.update_scene(data, camera=cam_fpv, scene_option=vis_opt)
+                draw_cwb_wildfire_1to1(r_main.scene, dem, t_fire, sim_t, suppression)
+                if is_track:
+                    draw_ground_orchestration_and_swarm_3d(
+                        r_main.scene, dem, sim_t, t_fire, positions, [1, 2, 3], [[] for _ in range(4)], {}, {},
+                        show_backhaul_arc=False, backhaul_progress=0.0, backhaul_multi=False, backhaul_ack=0.0,
+                        show_planning_basis=False, planning_basis_reveal=0.0,
+                        show_orchestration=False, show_alt_pins=False, show_mesh_comms=True,
+                        show_fov_cones=False, cam_dist=115.0,
                     )
-                else:
-                    model.vis.global_.fovy = FOVY_FPV
-                    r_main.update_scene(data, camera=cam_fpv, scene_option=vis_opt)
-                    draw_cwb_wildfire_1to1(r_main.scene, dem, t_fire, sim_t, suppression)
-                    if in_fpv2_track:
-                        draw_ground_orchestration_and_swarm_3d(
-                            r_main.scene, dem, sim_t, t_fire, positions, active_uavs, [[] for _ in range(4)], {}, {},
-                            show_backhaul_arc=False, backhaul_progress=0.0, backhaul_multi=False, backhaul_ack=0.0,
-                            show_planning_basis=False, planning_basis_reveal=0.0,
-                            show_orchestration=False, show_alt_pins=False, show_mesh_comms=True,
-                            show_fov_cones=False, cam_dist=115.0,
-                        )
-                        draw_overview_3d_uav_models(
-                            r_main.scene, positions, quats, active_uavs, [1, 2, 3],
-                            cam_orig, sim_t, roof_z, fovy_deg=FOVY_FPV,
-                        )
-                    eo_raw = r_main.render().copy()
-                    fh, fw = eo_raw.shape[:2]
+                    draw_overview_3d_uav_models(
+                        r_main.scene, positions, quats, active_uavs, [1, 2, 3],
+                        cam_orig, sim_t, roof_z, fovy_deg=FOVY_FPV,
+                    )
+                eo_raw = r_main.render().copy()
+                fh, fw = eo_raw.shape[:2]
 
-                    lwir_c = synthesize_cwb_lwir_1to1(dem, cam_fpv, t_fire, sim_t, suppression, w_th=320, h_th=180, fovy_deg=FOVY_FPV)
+                lwir_c = synthesize_cwb_lwir_1to1(dem, cam_fpv, t_fire, sim_t, suppression, w_th=320, h_th=180, fovy_deg=FOVY_FPV)
+                cur_box = None
+                cur_conf = 0.0
+                if run_ai:
                     raw_dets, onnx_ms = detector.predict(eo_raw)
                     onnx_latencies.append(onnx_ms)
 
@@ -2046,11 +2160,8 @@ def run_cwb_cinema(proof_only: bool = False):
                     ai_step_id += 1
                     obs_list = gate.step(ai_step_id, enriched)
 
-                    # Select ONE ultra-clean primary FIRE bounding box (highest confidence fire detection!)
                     fire_obs = [o for o in obs_list if o.label == "fire"]
                     raw_fires = [d for d in enriched if d.label == "fire"]
-                    cur_box = None
-                    cur_conf = 0.0
                     if fire_obs:
                         top_f = max(fire_obs, key=lambda x: x.confidence)
                         cur_box, cur_conf = tuple(top_f.xyxy), float(top_f.confidence)
@@ -2075,68 +2186,83 @@ def run_cwb_cinema(proof_only: bool = False):
                             geo_wgs84 = dem.local_to_wgs84(float(hit_m[0]), float(hit_m[1]), float(hit_m[2]))
                             print(f"[AI CONFIRMED @ vt={vt:.2f}s] 1:1 Clear Water Bay Ray-DEM={geo_wgs84}, err={geo_err_m}m, ONNX={onnx_ms:.1f}ms, fire_box={cur_box is not None}", flush=True)
 
-                    r_main.enable_depth_rendering()
-                    r_main.update_scene(data, camera=cam_fpv, scene_option=vis_opt)
-                    depth_fpv = r_main.render().copy()
-                    r_main.disable_depth_rendering()
-                    eo_graded = apply_cinema_grade(eo_raw, depth_fpv, haze_start=340.0, haze_range=960.0, haze_strength=0.10, bloom_strength=1.12, vignette_strength=0.16)
+                r_main.enable_depth_rendering()
+                r_main.update_scene(data, camera=cam_fpv, scene_option=vis_opt)
+                depth_fpv = r_main.render().copy()
+                r_main.disable_depth_rendering()
+                eo_graded = apply_cinema_grade(eo_raw, depth_fpv, haze_start=340.0, haze_range=960.0, haze_strength=0.10, bloom_strength=1.12, vignette_strength=0.16)
 
-                    # Lock the sharpest real ONNX fire-box frame during Shot 3a so Shot 3b PAUSE is razor-sharp!
-                    if in_fpv1_live:
-                        if cur_box is not None and (cur_conf >= best_fire_conf - 0.04 or frozen_fpv_eo is None):
-                            best_fire_box = cur_box
-                            best_fire_conf = cur_conf
-                            frozen_fpv_eo = eo_graded.copy()
-                            frozen_fpv_lwir = lwir_c.copy()
-                        elif frozen_fpv_eo is None:
-                            frozen_fpv_eo = eo_graded.copy()
-                            frozen_fpv_lwir = lwir_c.copy()
-                            # If ONNX hasn't locked a fire box yet, compute clean thermal-centroid box fallback ONLY if needed
-                            if best_fire_box is None:
-                                hot_y, hot_x = np.where(lwir_c > 120.0)
-                                if len(hot_x) > 8:
-                                    best_fire_box = (
-                                        float(hot_x.min() / lwir_c.shape[1] * WIDTH) - 18,
-                                        float(hot_y.min() / lwir_c.shape[0] * HEIGHT) - 18,
-                                        float(hot_x.max() / lwir_c.shape[1] * WIDTH) + 18,
-                                        float(hot_y.max() / lwir_c.shape[0] * HEIGHT) + 18,
-                                    )
-                                    best_fire_conf = 0.88
+                if run_ai and in_fpv1_live:
+                    if cur_box is not None and (cur_conf >= best_fire_conf - 0.04 or frozen_fpv_eo is None):
+                        best_fire_box = cur_box
+                        best_fire_conf = cur_conf
+                        frozen_fpv_eo = eo_graded.copy()
+                        frozen_fpv_lwir = lwir_c.copy()
+                    elif frozen_fpv_eo is None:
+                        frozen_fpv_eo = eo_graded.copy()
+                        frozen_fpv_lwir = lwir_c.copy()
+                        if best_fire_box is None:
+                            hot_y, hot_x = np.where(lwir_c > 120.0)
+                            if len(hot_x) > 8:
+                                best_fire_box = (
+                                    float(hot_x.min() / lwir_c.shape[1] * WIDTH) - 18,
+                                    float(hot_y.min() / lwir_c.shape[0] * HEIGHT) - 18,
+                                    float(hot_x.max() / lwir_c.shape[1] * WIDTH) + 18,
+                                    float(hot_y.max() / lwir_c.shape[0] * HEIGHT) + 18,
+                                )
+                                best_fire_conf = 0.88
 
-                    peer_tags = []
-                    if in_fpv2_track:
-                        cpos_f, rf, uf, ff = camera_basis_from_mjv(cam_fpv)
-                        for pi in (1, 2, 3):
-                            pr = project_3d_to_fpv(positions[pi], cpos_f, rf, uf, ff, WIDTH, HEIGHT, FOVY_FPV)
-                            if pr is not None:
-                                peer_tags.append((pr[0], pr[1], f"UAV-{pi} · MESH SYNC", SWARM_RGB_255[pi]))
+                peer_tags = []
+                if is_track:
+                    cpos_f, rf, uf, ff = camera_basis_from_mjv(cam_fpv)
+                    for pi in (1, 2, 3):
+                        pr = project_3d_to_fpv(positions[pi], cpos_f, rf, uf, ff, WIDTH, HEIGHT, FOVY_FPV)
+                        if pr is not None:
+                            peer_tags.append((pr[0], pr[1], f"UAV-{pi} · MESH SYNC", SWARM_RGB_255[pi]))
 
-                    # In Shot 7 Tracking, if a single frame temporarily misses fire_box, gently hold last box or LWIR bounds
-                    track_box = cur_box if cur_box is not None else best_fire_box
-                    track_conf = cur_conf if cur_box is not None else max(0.76, best_fire_conf)
-                    if in_fpv2_track and cur_box is None:
-                        hot_y, hot_x = np.where(lwir_c > 115.0)
-                        if len(hot_x) > 8:
-                            track_box = (
-                                float(hot_x.min() / lwir_c.shape[1] * WIDTH) - 14,
-                                float(hot_y.min() / lwir_c.shape[0] * HEIGHT) - 14,
-                                float(hot_x.max() / lwir_c.shape[1] * WIDTH) + 14,
-                                float(hot_y.max() / lwir_c.shape[0] * HEIGHT) + 14,
-                            )
-                            track_conf = 0.84
+                track_box = cur_box if cur_box is not None else best_fire_box
+                track_conf = cur_conf if cur_box is not None else max(0.76, best_fire_conf)
+                if is_track and cur_box is None:
+                    hot_y, hot_x = np.where(lwir_c > 115.0)
+                    if len(hot_x) > 8:
+                        track_box = (
+                            float(hot_x.min() / lwir_c.shape[1] * WIDTH) - 14,
+                            float(hot_y.min() / lwir_c.shape[0] * HEIGHT) - 14,
+                            float(hot_x.max() / lwir_c.shape[1] * WIDTH) + 14,
+                            float(hot_y.max() / lwir_c.shape[0] * HEIGHT) + 14,
+                        )
+                        track_conf = 0.84
 
+                return compose_product_fpv_frame(
+                    eo_graded, lwir_c,
+                    mode="TRACK" if is_track else "DETECT",
+                    pause_u=0.0, t_anim=vt,
+                    primary_fire_box=track_box if (is_track or cur_box is not None) else None,
+                    primary_fire_conf=track_conf,
+                    fire_confirmed=fire_confirmed, geo_wgs84=geo_wgs84, geo_err_m=geo_err_m,
+                    burn_area_m2=burn_area_m2, perim_len_m=perim_len_m, peer_tags=peer_tags, fonts=fonts,
+                )
+
+            if in_fpv:
+                if in_fpv1_pause and frozen_fpv_eo is not None and frozen_fpv_lwir is not None:
+                    # Rock-solid crisp PAUSE frame — zero flicker, pulsing glowing fire box + smooth Keynote card!
+                    pause_u = (vt - T_FPV1_PAUSE) / max(T_DATA_RETURN1 - T_FPV1_PAUSE, 1e-6)
                     out_frame = compose_product_fpv_frame(
-                        eo_graded, lwir_c,
-                        mode="TRACK" if in_fpv2_track else "DETECT",
-                        pause_u=0.0, t_anim=vt,
-                        primary_fire_box=track_box if (in_fpv2_track or cur_box is not None) else None,
-                        primary_fire_conf=track_conf,
-                        fire_confirmed=fire_confirmed, geo_wgs84=geo_wgs84, geo_err_m=geo_err_m,
-                        burn_area_m2=burn_area_m2, perim_len_m=perim_len_m, peer_tags=peer_tags, fonts=fonts,
+                        frozen_fpv_eo, frozen_fpv_lwir,
+                        mode="PAUSE", pause_u=pause_u, t_anim=vt,
+                        primary_fire_box=best_fire_box, primary_fire_conf=best_fire_conf,
+                        fire_confirmed=True, geo_wgs84=geo_wgs84, geo_err_m=geo_err_m,
+                        burn_area_m2=burn_area_m2, perim_len_m=perim_len_m, peer_tags=[], fonts=fonts,
                     )
+                    last_fpv1_pause_frame = out_frame.copy()
+                else:
+                    out_frame = _render_live_fpv(is_track=in_fpv2_track, run_ai=True)
+                    if in_fpv2_track:
+                        last_fpv2_frame = out_frame.copy()
             else:
                 # -----------------------------------------------------------------
                 # CALM, DELIBERATE APPLE-KEYNOTE PRODUCT FILM WIDE CINEMATOGRAPHY
+                # WITH SEAMLESS 3D DIVE-IN & PULL-OUT TRANSITIONS TO/FROM FPV!
                 # -----------------------------------------------------------------
                 cam_w = mujoco.MjvCamera()
                 dof_focus, dof_str = None, 0.0
@@ -2145,6 +2271,12 @@ def run_cwb_cinema(proof_only: bool = False):
                 pause_card_cfg = None
                 pin_tags: list[tuple[float, float, str, tuple[int, int, int]]] = []
                 hud_alpha = 1.0
+                effective_cam_dist = 200.0
+                dive_lock_info: tuple[float, str] | None = None
+                fpv_dissolve_alpha = 0.0
+                fpv_dissolve_is_track = False
+                exit_dissolve_src: np.ndarray | None = None
+                exit_dissolve_alpha = 0.0
 
                 show_backhaul = False
                 backhaul_prog = 0.0
@@ -2157,6 +2289,7 @@ def run_cwb_cinema(proof_only: bool = False):
                 unroll_map: dict[int, float] = {}
                 show_alt_pins = False
                 show_mesh = False
+                mesh_alpha = 1.0
                 show_trails = False
                 show_fov = False
                 jet_power = 0.0
@@ -2178,6 +2311,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.distance = lerp(1.18, mc_dist, u1a)
                     cam_w.elevation = lerp(-19.5, mc_el, u1a)
                     cam_w.azimuth = lerp_angle_deg(-144.0, mc_az, u1a)
+                    effective_cam_dist = cam_w.distance
                     dof_focus, dof_str = cam_w.distance, 0.58
                     hud_alpha = smoothstep((vt - 0.28) / 0.45)
                     eyebrow_txt, eyebrow_acc = "01 · CLEAR WATER BAY · 1:1 SCALE", (56, 208, 255)
@@ -2192,34 +2326,57 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.distance = lerp_log(mc_dist, macro_dist, u_m)
                     cam_w.elevation = lerp(mc_el, macro_el, u_m)
                     cam_w.azimuth = lerp_angle_deg(mc_az, macro_az, u_m)
+                    effective_cam_dist = cam_w.distance
                     dof_focus, dof_str = cam_w.distance, 0.52 * max(0.0, 1.0 - 2.4 * u_m)
                     eyebrow_txt, eyebrow_acc = "01 · CLEAR WATER BAY · 1:1 SCALE", (56, 208, 255)
                     cap_title = "Autonomous Forest Patrol"
                     cap_sub = "1.66 km Real Terrain · 1,148 Subtropical Trees · 1:1 Scale"
 
-                elif vt < T_FPV1_START:
-                    # Shot 2: ONE smooth, calm zoom-in focusing onto Scout UAV-0 skimming dense forest canopy!
-                    uz = smootherstep((vt - T_MACRO_END) / (T_FPV1_START - T_MACRO_END))
-                    uz_look = smoothstep(min(1.0, (vt - T_MACRO_END) / 2.2))
+                elif vt < T_DIVE1_START:
+                    # Shot 2a (5.6 - 7.7 s): Smooth zoom focusing onto Scout UAV-0 skimming dense forest canopy!
+                    uz = smootherstep((vt - T_MACRO_END) / (T_DIVE1_START - T_MACRO_END))
+                    uz_look = smoothstep(min(1.0, (vt - T_MACRO_END) / 1.6))
                     model.vis.global_.fovy = FOVY_WIDE
                     cam_w.lookat[:] = lerp_vec(macro_look, positions[0], uz_look)
-                    cam_w.distance = lerp_log(macro_dist, 24.0, uz)
+                    cam_w.distance = lerp_log(macro_dist, 26.0, uz)
                     cam_w.elevation = lerp(macro_el, -19.0, uz)
                     cam_w.azimuth = lerp_angle_deg(macro_az, -134.0, uz)
-                    show_fov = False
-                    show_trails = False
+                    effective_cam_dist = cam_w.distance
                     eyebrow_txt, eyebrow_acc = "01 · AUTONOMOUS PATROL", (52, 224, 174)
                     cap_title = "Scout UAV-0 · Subtropical Canopy Sweep"
                     cap_sub = "65 cm Carbon Airframe · 45 m EO/LWIR Sensor Swath"
 
+                elif vt < T_FPV1_START:
+                    # Shot 2b (7.7 - 9.2 s): SEAMLESS 3D DIVE-IN behind Scout UAV-0 right into its EO/LWIR gimbal!
+                    ud1 = (vt - T_DIVE1_START) / (T_FPV1_START - T_DIVE1_START)
+                    cam_w, fovy_d, r_d = build_overview_to_fpv_dive_camera(
+                        positions[0], 26.0, -19.0, -134.0,
+                        positions[0], math.degrees(az_cam), math.degrees(el_cam),
+                        fire_aim_now, ud1, final_chase_dist=2.35,
+                    )
+                    model.vis.global_.fovy = fovy_d
+                    effective_cam_dist = r_d
+                    dive_lock_info = (ud1, "LOCKING ONTO UAV-0 · EO/LWIR GIMBAL")
+                    hud_alpha = 1.0 - smoothstep((ud1 - 0.56) / 0.24)
+                    if ud1 >= 0.72:
+                        fpv_dissolve_alpha = smootherstep((ud1 - 0.72) / 0.28)
+                        fpv_dissolve_is_track = False
+                    eyebrow_txt, eyebrow_acc = "01 · SWITCHING TO ONBOARD VIEW", (72, 228, 255)
+                    cap_title = "Engaging UAV-0 Stabilized Gimbal"
+                    cap_sub = "Transitioning to Live EO + LWIR Edge AI Inspection"
+
                 elif vt < T_PLAN_BASIS:
-                    # Shot 4 (14.4 - 19.2 s): LOCKED WIDE ANGLE — Precision RF Alert Uplink, Mast Lock & GCS ACK!
+                    # Shot 4 (14.4 - 19.2 s): Smooth dissolve from FPV Pause -> LOCKED WIDE ANGLE RF Alert & GCS ACK!
                     u4 = (vt - T_DATA_RETURN1) / (T_PLAN_BASIS - T_DATA_RETURN1)
                     model.vis.global_.fovy = FOVY_WIDE
                     cam_w.lookat[:] = np.array([112.0, 305.0, 126.0])
                     cam_w.distance = 352.0
                     cam_w.elevation = -28.0
                     cam_w.azimuth = 123.5 + 1.5 * smoothstep(u4)
+                    effective_cam_dist = cam_w.distance
+                    if vt < T_DATA_RETURN1 + 0.42 and last_fpv1_pause_frame is not None:
+                        exit_dissolve_src = last_fpv1_pause_frame
+                        exit_dissolve_alpha = 1.0 - smootherstep((vt - T_DATA_RETURN1) / 0.42)
                     show_backhaul = True
                     backhaul_prog = smoothstep(u4 / 0.34)
                     backhaul_ack = smoothstep((u4 - 0.54) / 0.34) if u4 >= 0.54 else 0.0
@@ -2239,6 +2396,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.distance = 398.0
                     cam_w.elevation = -41.0
                     cam_w.azimuth = 124.0
+                    effective_cam_dist = cam_w.distance
                     show_plan_basis = True
                     plan_basis_rev = smoothstep(u5a / 0.22)
                     eyebrow_txt, eyebrow_acc = "04 · SWARM PATH PLANNING · STEP 1", (255, 168, 52)
@@ -2264,6 +2422,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.distance = 398.0
                     cam_w.elevation = -41.0
                     cam_w.azimuth = 124.0
+                    effective_cam_dist = cam_w.distance
                     show_plan_basis = False
                     show_orch = True
                     show_alt_pins = False
@@ -2301,6 +2460,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.distance = lerp(52.0, 124.0, u6a)
                     cam_w.elevation = lerp(-24.0, -27.5, u6a)
                     cam_w.azimuth = lerp_angle_deg(134.0, 126.0, u6a)
+                    effective_cam_dist = cam_w.distance
                     show_orch = False
                     show_mesh = False
                     show_trails = False
@@ -2308,46 +2468,82 @@ def run_cwb_cinema(proof_only: bool = False):
                     cap_title = "Synchronized Rooftop Launch"
                     cap_sub = "3 Swarm UAVs Launching from Clear Water Bay Fire Station"
 
-                elif vt < T_FPV2_TRACK:
-                    # Shot 6b (35.6 - 39.6 s): CLEAN FRONT-LIT WIDE ANGLE — All 4 3D UAVs & Complete Ad-Hoc Mesh Ring!
-                    u6b = smoothstep((vt - T_SWARM_WIDE) / (T_FPV2_TRACK - T_SWARM_WIDE))
+                elif vt < T_DIVE2_START:
+                    # Shot 6b (35.6 - 38.5 s): CLEAN FRONT-LIT WIDE ANGLE — All 4 3D UAVs & Complete Ad-Hoc Mesh Ring!
+                    u6b = smoothstep((vt - T_SWARM_WIDE) / (T_DIVE2_START - T_SWARM_WIDE))
                     model.vis.global_.fovy = FOVY_WIDE
                     cam_w.lookat[:] = np.array([f_center[0] + 4.0, f_center[1] + 6.0, f_gnd_z + 36.0])
-                    cam_w.distance = lerp(296.0, 268.0, u6b)
+                    cam_w.distance = lerp(296.0, 266.0, u6b)
                     cam_w.elevation = -32.5
                     cam_w.azimuth = lerp_angle_deg(121.0, 115.0, u6b)
+                    effective_cam_dist = cam_w.distance
                     show_mesh = True
-                    show_fov = False
-                    show_orch = False
-                    show_trails = False
                     eyebrow_txt, eyebrow_acc = "05 · COOPERATIVE SWARM", (56, 212, 255)
                     cap_title = "4-UAV Cooperative Fire Mapping"
                     cap_sub = "Ad-Hoc Mesh Communication · Synchronized 360° Thermal Scan"
 
+                elif vt < T_FPV2_TRACK:
+                    # Shot 6c (38.5 - 40.5 s): SEAMLESS 3D SPIRAL DIVE-IN from 4-UAV Overview -> UAV-0 Gimbal FPV!
+                    ud2 = (vt - T_DIVE2_START) / (T_FPV2_TRACK - T_DIVE2_START)
+                    dive2_start_look = np.array([f_center[0] + 4.0, f_center[1] + 6.0, f_gnd_z + 36.0])
+                    cam_w, fovy_d, r_d = build_overview_to_fpv_dive_camera(
+                        dive2_start_look, 266.0, -32.5, 115.0,
+                        positions[0], math.degrees(az_cam), math.degrees(el_cam),
+                        fire_aim_now, ud2, final_chase_dist=2.40,
+                    )
+                    model.vis.global_.fovy = fovy_d
+                    effective_cam_dist = max(40.0, r_d)
+                    mesh_alpha = 1.0 - smoothstep((ud2 - 0.14) / 0.36)
+                    show_mesh = (mesh_alpha > 0.02)
+                    dive_lock_info = (ud2, "LOCKING ONTO UAV-0 · EO/LWIR FEED")
+                    hud_alpha = 1.0 - smoothstep((ud2 - 0.62) / 0.22)
+                    if ud2 >= 0.78:
+                        fpv_dissolve_alpha = smootherstep((ud2 - 0.78) / 0.22)
+                        fpv_dissolve_is_track = True
+                    eyebrow_txt, eyebrow_acc = "05 · SWITCHING TO SINGLE-UAV VIEW", (72, 228, 255)
+                    cap_title = "Diving into Scout UAV-0 Gimbal"
+                    cap_sub = "Seamless Transition from Swarm Overview to Live EO/LWIR Feed"
+
                 elif vt < T_SUPPRESS_SHOT:
-                    # Shot 8 (46.6 - 53.6 s): Phase 8a Wide Multi-Hop Relay + FSD Rollout -> Phase 8b Push-In to Fire Line!
-                    model.vis.global_.fovy = FOVY_WIDE
+                    # Shot 8 (46.6 - 53.6 s): Seamless 3D Pull-Out (46.6-47.7s) -> Wide Multi-Hop Relay -> Push-In!
                     wide_relay_look = np.array([92.0, 278.0, 178.0])
-                    if vt < 50.4:
-                        u8a = smoothstep((vt - T_FINAL_RETURN) / (50.4 - T_FINAL_RETURN))
+                    if vt < T_PULLOUT2_END:
+                        u_po = (vt - T_FINAL_RETURN) / (T_PULLOUT2_END - T_FINAL_RETURN)
+                        cam_w, fovy_p, r_p = build_overview_to_fpv_dive_camera(
+                            wide_relay_look, 456.0, -25.5, 123.5,
+                            positions[0], math.degrees(az_cam), math.degrees(el_cam),
+                            fire_aim_now, 1.0 - u_po, final_chase_dist=2.40,
+                        )
+                        model.vis.global_.fovy = fovy_p
+                        effective_cam_dist = max(48.0, r_p)
+                        hud_alpha = smoothstep((u_po - 0.28) / 0.45)
+                        if u_po < 0.30 and last_fpv2_frame is not None:
+                            exit_dissolve_src = last_fpv2_frame
+                            exit_dissolve_alpha = 1.0 - smootherstep(u_po / 0.30)
+                    elif vt < 50.4:
+                        u8a = smoothstep((vt - T_PULLOUT2_END) / (50.4 - T_PULLOUT2_END))
+                        model.vis.global_.fovy = FOVY_WIDE
                         cam_w.lookat[:] = wide_relay_look
                         cam_w.distance = lerp(456.0, 444.0, u8a)
                         cam_w.elevation = -25.5
                         cam_w.azimuth = lerp_angle_deg(123.5, 122.0, u8a)
+                        effective_cam_dist = cam_w.distance
                     else:
                         u8b = smootherstep((vt - 50.4) / (T_SUPPRESS_SHOT - 50.4))
+                        model.vis.global_.fovy = FOVY_WIDE
                         cam_w.lookat[:] = lerp_vec(wide_relay_look, np.array([22.0, 214.0, f_gnd_z + 12.0]), u8b)
                         cam_w.distance = lerp(444.0, 178.0, u8b)
                         cam_w.elevation = lerp(-25.5, -24.0, u8b)
                         cam_w.azimuth = lerp_angle_deg(122.0, 119.5, u8b)
+                        effective_cam_dist = cam_w.distance
                     show_mesh = False
-                    show_backhaul = (vt < 50.8)
+                    show_backhaul = (T_PULLOUT2_END - 0.25 <= vt < 50.8)
                     backhaul_multi = True
-                    backhaul_prog = smoothstep((vt - T_FINAL_RETURN) / 1.35)
-                    backhaul_ack = smoothstep((vt - (T_FINAL_RETURN + 2.2)) / 1.1) if vt >= T_FINAL_RETURN + 2.2 else 0.0
-                    if vt < 51.0:
-                        u_rel8 = float(np.clip((vt - T_FINAL_RETURN) / 3.6, 0.0, 1.0))
-                        hud_a8 = smoothstep((vt - T_FINAL_RETURN) / 0.45) * (1.0 - smoothstep((vt - 50.3) / 0.7) if vt > 50.3 else 1.0)
+                    backhaul_prog = smoothstep((vt - (T_PULLOUT2_END - 0.25)) / 1.25)
+                    backhaul_ack = smoothstep((vt - (T_PULLOUT2_END + 1.35)) / 1.05) if vt >= T_PULLOUT2_END + 1.35 else 0.0
+                    if T_PULLOUT2_END - 0.2 <= vt < 51.0:
+                        u_rel8 = float(np.clip((vt - (T_PULLOUT2_END - 0.35)) / 2.6, 0.0, 1.0))
+                        hud_a8 = smoothstep((vt - (T_PULLOUT2_END - 0.2)) / 0.45) * (1.0 - smoothstep((vt - 50.3) / 0.7) if vt > 50.3 else 1.0)
                         telemetry_hud_cfg = dict(
                             mode="MULTIHOP_RELAY", progress_u=u_rel8, t_anim=vt,
                             alpha=hud_a8, geo_wgs84=geo_wgs84,
@@ -2375,6 +2571,7 @@ def run_cwb_cinema(proof_only: bool = False):
                         cam_w.distance = lerp_log(142.0, 520.0, uf)
                         cam_w.elevation = lerp(-23.5, -30.0, uf)
                         cam_w.azimuth = lerp_angle_deg(124.0, 128.0, uf)
+                    effective_cam_dist = cam_w.distance
                     show_mesh = False
                     show_trails = False
                     extinguished = (suppression >= 0.92)
@@ -2397,7 +2594,8 @@ def run_cwb_cinema(proof_only: bool = False):
                     backhaul_multi=backhaul_multi, backhaul_ack=backhaul_ack,
                     show_planning_basis=show_plan_basis, planning_basis_reveal=plan_basis_rev,
                     show_orchestration=show_orch, show_alt_pins=show_alt_pins,
-                    show_mesh_comms=show_mesh, show_trails=show_trails, show_fov_cones=show_fov, cam_dist=cam_w.distance,
+                    show_mesh_comms=show_mesh, show_trails=show_trails, show_fov_cones=show_fov,
+                    cam_dist=effective_cam_dist, mesh_alpha=mesh_alpha,
                 )
                 draw_overview_3d_uav_models(
                     r_main.scene, positions, quats, active_uavs, [0, 1, 2, 3],
@@ -2424,7 +2622,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     wide_graded = np.clip(wide_graded.astype(np.float32) * smoothstep(vt / 0.42), 0, 255).astype(np.uint8)
 
                 # Clean minimal 3D->2D spatial pin labels (ONLY 1–2 essential landmarks per wide shot!)
-                if 3.2 <= vt < T_FPV1_START:
+                if 3.2 <= vt < T_DIVE1_START:
                     pu0 = project_3d_to_fpv(positions[0] + np.array([0.0, 0.0, 6.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                     if pu0:
                         pin_tags.append((pu0[0], pu0[1], "SCOUT UAV-0", SWARM_RGB_255[0]))
@@ -2437,12 +2635,12 @@ def run_cwb_cinema(proof_only: bool = False):
                     if p_fi:
                         lbl_fi = "SCOUT UAV-0 · RF UPLINK" if vt < T_PLAN_BASIS else "WILDFIRE · 220° SW SPREAD"
                         pin_tags.append((p_fi[0], p_fi[1], lbl_fi, (255, 168, 56)))
-                elif T_SWARM_WIDE <= vt < T_FPV2_TRACK:
+                elif T_SWARM_WIDE <= vt < T_DIVE2_START:
                     for ui in (0, 1, 2, 3):
                         pu = project_3d_to_fpv(positions[ui] + np.array([0, 0, 8.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                         if pu:
                             pin_tags.append((pu[0], pu[1], f"UAV-{ui}", SWARM_RGB_255[ui]))
-                elif T_FINAL_RETURN <= vt < T_FINALE_PULLBACK:
+                elif T_PULLOUT2_END <= vt < T_FINALE_PULLBACK:
                     if vt < 50.8:
                         p_r3 = project_3d_to_fpv(positions[3] + np.array([0.0, 0.0, 11.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                         if p_r3:
@@ -2450,12 +2648,16 @@ def run_cwb_cinema(proof_only: bool = False):
                         p_st8 = project_3d_to_fpv(np.array([float(START_POINT_XY[0]), float(START_POINT_XY[1]), roof_z + 10.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                         if p_st8:
                             pin_tags.append((p_st8[0], p_st8[1], "FIRE STATION · GCS MAST", (82, 224, 255)))
-                    if vt >= T_FINAL_RETURN + 1.2:
+                    if vt >= T_PULLOUT2_END + 0.5:
                         pt0 = project_3d_to_fpv(truck_positions[0] + np.array([0, 0, 5.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                         if pt0:
                             pin_tags.append((pt0[0], pt0[1], "HK FSD FIRE ENGINES", (255, 96, 84)))
 
                 im_out = Image.fromarray(wide_graded, mode="RGB")
+                if dive_lock_info is not None:
+                    pu_lock = project_3d_to_fpv(positions[0], cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                    draw_uav_dive_lock_bracket(im_out, pu_lock, dive_lock_info[0], dive_lock_info[1], fonts)
+
                 avoid = [(0, HEIGHT - 280, 520, HEIGHT)]
                 if telemetry_hud_cfg is not None:
                     avoid.append((WIDTH - 570, HEIGHT - 145, WIDTH, HEIGHT))
@@ -2470,6 +2672,22 @@ def run_cwb_cinema(proof_only: bool = False):
                         draw_telemetry_handshake_hud(im_out, fonts=fonts, **telemetry_hud_cfg)
 
                 out_frame = np.asarray(im_out, dtype=np.uint8)
+                # Final 0.40s optical gimbal lock dissolve into stabilized UAV-0 FPV camera!
+                if fpv_dissolve_alpha > 0.005:
+                    fpv_tgt = _render_live_fpv(is_track=fpv_dissolve_is_track, run_ai=False)
+                    out_frame = np.clip(
+                        out_frame.astype(np.float32) * (1.0 - fpv_dissolve_alpha)
+                        + fpv_tgt.astype(np.float32) * fpv_dissolve_alpha,
+                        0, 255,
+                    ).astype(np.uint8)
+                # Smooth exit dissolve leaving FPV back into overview / pull-out!
+                elif exit_dissolve_src is not None and exit_dissolve_alpha > 0.005:
+                    out_frame = np.clip(
+                        out_frame.astype(np.float32) * (1.0 - exit_dissolve_alpha)
+                        + exit_dissolve_src.astype(np.float32) * exit_dissolve_alpha,
+                        0, 255,
+                    ).astype(np.uint8)
+
                 if vt >= T_FINALE_PULLBACK + 1.4:
                     out_frame = compose_apple_outro_overlay(out_frame, (vt - (T_FINALE_PULLBACK + 1.4)) / (TOTAL_VIDEO_T - (T_FINALE_PULLBACK + 1.4) - 0.6), fonts)
 
@@ -2481,6 +2699,10 @@ def run_cwb_cinema(proof_only: bool = False):
             for key, target_t, _ in proof_targets:
                 if key not in proof_frames and vt >= target_t:
                     proof_frames[key] = (t_global, out_frame.copy())
+            if proof_only:
+                for key, target_t, _ in trans_targets:
+                    if key not in trans_frames and vt >= target_t:
+                        trans_frames[key] = out_frame.copy()
     finally:
         r_main.close()
         if writer is not None:
@@ -2505,6 +2727,20 @@ def run_cwb_cinema(proof_only: bool = False):
     print(f"Saved 12-beat mission demo storyboard: {sb_out} (elapsed {time.time()-t_start_wall:.1f}s)", flush=True)
 
     if proof_only:
+        if trans_frames:
+            fig_t, axes_t = plt.subplots(2, 4, figsize=(20.0, 6.4), dpi=160)
+            fig_t.subplots_adjust(left=0.008, right=0.992, top=0.89, bottom=0.02, wspace=0.02, hspace=0.14)
+            fig_t.suptitle("Seamless 3D Overview -> Single-UAV FPV Dive-In Transitions (Proof Strip)", fontsize=13, fontweight="bold", y=0.96)
+            for ax_t, (k_t, _, lbl_t) in zip(axes_t.flat, trans_targets):
+                if k_t in trans_frames:
+                    ax_t.imshow(trans_frames[k_t])
+                    ax_t.set_title(lbl_t, fontsize=9, fontweight="bold", pad=3)
+                ax_t.axis("off")
+            t_out = Path("/Users/zhou/.gemini/antigravity/brain/65e0bf75-c396-4854-a949-0306782b0b8b/scratch/cwb_transitions_proof.png")
+            t_out.parent.mkdir(parents=True, exist_ok=True)
+            fig_t.savefig(t_out, dpi=160)
+            plt.close(fig_t)
+            print(f"Saved transition proof strip: {t_out}", flush=True)
         return
 
     repo_root = _SECTION3_DIR.parent
@@ -2520,7 +2756,7 @@ def run_cwb_cinema(proof_only: bool = False):
         "modeling_turntable_video": _rel(out_dir / "mujoco_uav_pbr_turntable.mp4"),
         "storyboard": _rel(sb_out),
         "size_mb": round(final_mp4.stat().st_size / 1e6, 2),
-        "style": "Standalone 1:1 Clear Water Bay Mission Demo (No Intro, Separated from Modeling Videos, 3D Overview UAVs, Precision RF & Multi-Hop Telemetry)",
+        "style": "Standalone 1:1 Clear Water Bay Mission Demo (No Intro, Separated from Modeling Videos, 3D Overview UAVs, Seamless 3D Dive-In/Pull-Out FPV Transitions, Precision RF & Multi-Hop Telemetry)",
         "scale": "TRUE 1:1 Metric (1.66 km x 1.66 km Clear Water Bay, 0.65 m UAVs with 3D Overview Models, 8.6 m HK FSD Engines, 1,148 Trees)",
         "duration_s": TOTAL_VIDEO_T,
         "onnx_model": onnx_path.name,
