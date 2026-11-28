@@ -1,0 +1,628 @@
+<mujoco model="hk_hillfire_uav_exploded">
+  <compiler angle="radian" meshdir="meshes" texturedir="textures" autolimits="true"/>
+
+  <default>
+    <default class="hk_hillfire_uav_exploded">
+      <default class="visual">
+        <geom group="2" contype="0" conaffinity="0" density="0" mass="0"/>
+      </default>
+      <default class="collision">
+        <geom group="3" contype="0" conaffinity="0" rgba="0.20 0.75 0.35 0.45"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <!-- Multi-Layer 2D PBR Textures (sRGB basecolor + linear normal/roughness/metallic) -->
+    <texture name="carbon_basecolor" type="2d" file="carbon_basecolor.png" colorspace="sRGB"/>
+    <texture name="carbon_normal" type="2d" file="carbon_normal.png" colorspace="linear"/>
+    <texture name="carbon_roughness" type="2d" file="carbon_roughness.png" colorspace="linear"/>
+
+    <texture name="alu_basecolor" type="2d" file="alu_basecolor.png" colorspace="sRGB"/>
+    <texture name="alu_normal" type="2d" file="alu_normal.png" colorspace="linear"/>
+    <texture name="alu_roughness" type="2d" file="alu_roughness.png" colorspace="linear"/>
+    <texture name="alu_metallic" type="2d" file="alu_metallic.png" colorspace="linear"/>
+
+    <texture name="pcb_basecolor" type="2d" file="pcb_basecolor.png" colorspace="sRGB"/>
+    <texture name="pcb_normal" type="2d" file="pcb_normal.png" colorspace="linear"/>
+    <texture name="pcb_roughness" type="2d" file="pcb_roughness.png" colorspace="linear"/>
+    <texture name="pcb_metallic" type="2d" file="pcb_metallic.png" colorspace="linear"/>
+
+    <texture name="beadblast_normal" type="2d" file="beadblast_normal.png" colorspace="linear"/>
+    <texture name="beadblast_roughness" type="2d" file="beadblast_roughness.png" colorspace="linear"/>
+
+    <texture name="matte_polymer_normal" type="2d" file="matte_polymer_normal.png" colorspace="linear"/>
+    <texture name="matte_polymer_roughness" type="2d" file="matte_polymer_roughness.png" colorspace="linear"/>
+
+    <!-- Multi-Layer PBR Materials -->
+    <material name="carbon_weave" texrepeat="2 2" metallic="0.05" roughness="1.0" specular="0.55" shininess="0.72" reflectance="0.06">
+      <layer texture="carbon_basecolor" role="rgb"/>
+      <layer texture="carbon_normal" role="normal"/>
+      <layer texture="carbon_roughness" role="roughness"/>
+    </material>
+    <material name="brushed_alu_mat" texrepeat="2 2" metallic="1.0" roughness="1.0" specular="0.72" shininess="0.76" reflectance="0.16">
+      <layer texture="alu_basecolor" role="rgb"/>
+      <layer texture="alu_normal" role="normal"/>
+      <layer texture="alu_roughness" role="roughness"/>
+      <layer texture="alu_metallic" role="metallic"/>
+    </material>
+    <material name="pcb_trace_mat" texrepeat="2 2" metallic="1.0" roughness="1.0" specular="0.42" shininess="0.58">
+      <layer texture="pcb_basecolor" role="rgb"/>
+      <layer texture="pcb_normal" role="normal"/>
+      <layer texture="pcb_roughness" role="roughness"/>
+      <layer texture="pcb_metallic" role="metallic"/>
+    </material>
+    <material name="gunmetal" rgba="0.18 0.20 0.24 1" metallic="0.82" roughness="1.0" specular="0.72" shininess="0.80" reflectance="0.10">
+      <layer texture="beadblast_normal" role="normal"/>
+      <layer texture="beadblast_roughness" role="roughness"/>
+    </material>
+    <material name="cnc_red" rgba="0.76 0.12 0.13 1" metallic="0.78" roughness="1.0" specular="0.72" shininess="0.78" reflectance="0.10">
+      <layer texture="beadblast_normal" role="normal"/>
+      <layer texture="beadblast_roughness" role="roughness"/>
+    </material>
+    <material name="px4_case" rgba="0.14 0.15 0.18 1" metallic="0.65" roughness="1.0" specular="0.58" shininess="0.70">
+      <layer texture="beadblast_normal" role="normal"/>
+      <layer texture="beadblast_roughness" role="roughness"/>
+    </material>
+    <material name="fireproof_case" rgba="0.88 0.30 0.05 1" metallic="0.04" roughness="1.0" specular="0.35" shininess="0.48">
+      <layer texture="matte_polymer_normal" role="normal"/>
+      <layer texture="matte_polymer_roughness" role="roughness"/>
+    </material>
+    <material name="rubber_black" rgba="0.08 0.08 0.09 1" metallic="0.0" roughness="1.0" specular="0.14" shininess="0.18">
+      <layer texture="matte_polymer_normal" role="normal"/>
+      <layer texture="matte_polymer_roughness" role="roughness"/>
+    </material>
+
+    <!-- Calibrated Scalar PBR Materials (Hardware Accents, Optics & Indicators) -->
+    <material name="prop_carbon" rgba="0.10 0.11 0.13 1" metallic="0.08" roughness="0.32" specular="0.52" shininess="0.72" reflectance="0.05"/>
+    <material name="prop_tip_yellow" rgba="0.96 0.78 0.08 1" metallic="0.05" roughness="0.36" specular="0.45" shininess="0.62"/>
+    <material name="cnc_alu" rgba="0.68 0.72 0.77 1" metallic="0.92" roughness="0.24" specular="0.78" shininess="0.82" reflectance="0.16"/>
+    <material name="copper_coil" rgba="0.84 0.46 0.18 1" metallic="0.94" roughness="0.26" specular="0.82" shininess="0.82" reflectance="0.12"/>
+    <material name="esc_body" rgba="0.12 0.14 0.18 1" metallic="0.06" roughness="0.52" specular="0.40" shininess="0.55"/>
+    <material name="pcb_blue" rgba="0.06 0.22 0.52 1" metallic="0.08" roughness="0.44" specular="0.42" shininess="0.55"/>
+    <material name="rtk_white" rgba="0.84 0.87 0.91 1" metallic="0.02" roughness="0.36" specular="0.42" shininess="0.62" reflectance="0.04"/>
+    <material name="eo_sapphire" rgba="0.08 0.42 0.92 1" metallic="0.15" roughness="0.08" specular="0.98" shininess="0.98" reflectance="0.32"/>
+    <material name="gold_lens" rgba="0.90 0.70 0.18 1" metallic="0.94" roughness="0.14" specular="0.98" shininess="0.98" reflectance="0.32"/>
+    <material name="accent_blue" rgba="0.12 0.56 0.88 1" metallic="0.55" roughness="0.30" specular="0.65" shininess="0.76"/>
+    <material name="px4_orange" rgba="0.96 0.43 0.06 1" metallic="0.05" roughness="0.48" specular="0.35" shininess="0.48"/>
+    <material name="nvidia_green" rgba="0.46 0.78 0.02 1" metallic="0.35" roughness="0.34" specular="0.55" shininess="0.68"/>
+    <material name="xt90_yellow" rgba="0.95 0.79 0.06 1" metallic="0.02" roughness="0.46" specular="0.35" shininess="0.45"/>
+    <material name="led_green" rgba="0.10 0.95 0.34 1" metallic="0.05" roughness="0.22" emission="0.45"/>
+    <material name="led_red" rgba="0.96 0.16 0.14 1" metallic="0.05" roughness="0.22" emission="0.45"/>
+    <material name="led_blue" rgba="0.16 0.64 1.00 1" metallic="0.05" roughness="0.22" emission="0.45"/>
+    <material name="led_cyan" rgba="0.06 0.88 1.00 1" metallic="0.05" roughness="0.22" emission="0.45"/>
+    <material name="lidar_red_optic" rgba="0.88 0.08 0.14 1" metallic="0.18" roughness="0.10" specular="0.92" shininess="0.95"/>
+
+    <!-- 42 Watertight Aerospace CAD Visual Meshes -->
+    <mesh name="chassis_plate_bot_vis" file="chassis_plate_bot.obj" inertia="shell"/>
+    <mesh name="chassis_plate_top_vis" file="chassis_plate_top.obj" inertia="shell"/>
+    <mesh name="chassis_accent_trim_vis" file="chassis_accent_trim.obj" inertia="shell"/>
+    <mesh name="fuselage_side_cowls_vis" file="fuselage_side_cowls.obj" inertia="shell"/>
+    <mesh name="avionics_rollcage_vis" file="avionics_rollcage.obj" inertia="shell"/>
+    <mesh name="propeller_ccw_vis" file="propeller_ccw.obj" inertia="shell"/>
+    <mesh name="propeller_cw_vis" file="propeller_cw.obj" inertia="shell"/>
+    <mesh name="prop_tip_ccw_vis" file="prop_tip_ccw.obj" inertia="shell"/>
+    <mesh name="prop_tip_cw_vis" file="prop_tip_cw.obj" inertia="shell"/>
+    <mesh name="motor_mount_base_vis" file="motor_mount_base.obj" inertia="shell"/>
+    <mesh name="motor_stator_vis" file="motor_stator.obj" inertia="shell"/>
+    <mesh name="motor_bell_vis" file="motor_bell.obj" inertia="shell"/>
+    <mesh name="motor_spinner_vis" file="motor_spinner.obj" inertia="shell"/>
+    <mesh name="folding_clamp_vis" file="folding_clamp.obj" inertia="shell"/>
+    <mesh name="clamp_knob_vis" file="clamp_knob.obj" inertia="shell"/>
+    <mesh name="esc_housing_vis" file="esc_housing.obj" inertia="shell"/>
+    <mesh name="esc_heatsink_vis" file="esc_heatsink.obj" inertia="shell"/>
+    <mesh name="px4_cube_case_vis" file="px4_cube_case.obj" inertia="shell"/>
+    <mesh name="px4_carrier_vis" file="px4_carrier.obj" inertia="shell"/>
+    <mesh name="jetson_heatsink_vis" file="jetson_heatsink.obj" inertia="shell"/>
+    <mesh name="jetson_fan_blades_vis" file="jetson_fan_blades.obj" inertia="shell"/>
+    <mesh name="jetson_fan_ring_vis" file="jetson_fan_ring.obj" inertia="shell"/>
+    <mesh name="rtk_dome_vis" file="rtk_dome.obj" inertia="shell"/>
+    <mesh name="rtk_mast_base_vis" file="rtk_mast_base.obj" inertia="shell"/>
+    <mesh name="battery_hardcase_vis" file="battery_hardcase.obj" inertia="shell"/>
+    <mesh name="battery_cables_vis" file="battery_cables.obj" inertia="shell"/>
+    <mesh name="mesh_radio_body_vis" file="mesh_radio_body.obj" inertia="shell"/>
+    <mesh name="dipole_antenna_vis" file="dipole_antenna.obj" inertia="shell"/>
+    <mesh name="cellular_paddle_vis" file="cellular_paddle.obj" inertia="shell"/>
+    <mesh name="adsb_module_vis" file="adsb_module.obj" inertia="shell"/>
+    <mesh name="lidar_pod_vis" file="lidar_pod.obj" inertia="shell"/>
+    <mesh name="gimbal_mount_plate_vis" file="gimbal_mount_plate.obj" inertia="shell"/>
+    <mesh name="gimbal_damper_vis" file="gimbal_damper.obj" inertia="shell"/>
+    <mesh name="gimbal_roll_yoke_vis" file="gimbal_roll_yoke.obj" inertia="shell"/>
+    <mesh name="gimbal_motor_drum_vis" file="gimbal_motor_drum.obj" inertia="shell"/>
+    <mesh name="gimbal_pitch_turret_vis" file="gimbal_pitch_turret.obj" inertia="shell"/>
+    <mesh name="eo_lens_barrel_vis" file="eo_lens_barrel.obj" inertia="shell"/>
+    <mesh name="eo_lens_glass_vis" file="eo_lens_glass.obj" inertia="shell"/>
+    <mesh name="lwir_lens_barrel_vis" file="lwir_lens_barrel.obj" inertia="shell"/>
+    <mesh name="lwir_lens_glass_vis" file="lwir_lens_glass.obj" inertia="shell"/>
+    <mesh name="skid_tjoint_vis" file="skid_tjoint.obj" inertia="shell"/>
+    <mesh name="skid_foot_vis" file="skid_foot.obj" inertia="shell"/>
+  </asset>
+
+  <worldbody>
+    <body name="hk_hillfire_uav_exploded" childclass="hk_hillfire_uav_exploded">
+      <inertial pos="0 0 0.18" mass="1.0" diaginertia="0.02 0.02 0.04"/>
+
+      <!-- Main Levitation Lift Frame (lifts entire drone +0.23 m above plinth before downward parts detach!) -->
+      <body name="uav_lift_core" pos="0 0 0">
+        <inertial pos="0 0 0.18" mass="1.4" diaginertia="0.02 0.02 0.04"/>
+        <joint name="uav_pedestal_lift" type="slide" axis="0 0 1" range="0 0.40"/>
+
+        <!-- CORE ANCHOR: Bottom Structural Carbon Deck + Gold-Trace Central PDB + 8 CNC Standoffs -->
+        <geom name="chassis_plate_bot_visual" class="visual" type="mesh" mesh="chassis_plate_bot_vis"
+              pos="0 0 0.1812" material="carbon_weave"/>
+        <geom name="central_pdb_visual" class="visual" type="box"
+              pos="0 0 0.1942" size="0.070 0.068 0.0038" material="pcb_trace_mat"/>
+        <geom name="deck_standoff_0_visual" class="visual" type="cylinder" pos="0.1035 0.0429 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_1_visual" class="visual" type="cylinder" pos="0.0429 0.1035 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_2_visual" class="visual" type="cylinder" pos="-0.0429 0.1035 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_3_visual" class="visual" type="cylinder" pos="-0.1035 0.0429 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_4_visual" class="visual" type="cylinder" pos="-0.1035 -0.0429 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_5_visual" class="visual" type="cylinder" pos="-0.0429 -0.1035 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_6_visual" class="visual" type="cylinder" pos="0.0429 -0.1035 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+        <geom name="deck_standoff_7_visual" class="visual" type="cylinder" pos="0.1035 -0.0429 0.2062" size="0.0052 0.022" material="brushed_alu_mat"/>
+
+        <!-- BATCH 1a: Vented Inter-Deck Side Cowling Frame -->
+        <body name="exp_side_cowls" pos="0 0 0">
+          <inertial pos="0 0 0.2062" mass="0.08" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_side_cowls" type="slide" axis="0 0 1" range="0 0.15"/>
+          <geom name="fuselage_side_cowls_visual" class="visual" type="mesh" mesh="fuselage_side_cowls_vis"
+                pos="0 0 0.1792" material="gunmetal"/>
+        </body>
+
+        <!-- BATCH 1b: Upper Carbon Avionics Deck + Blue Perimeter Accent Trim + Rollcage + Hex Bolts -->
+        <body name="exp_top_deck" pos="0 0 0">
+          <inertial pos="0 0 0.2342" mass="0.22" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_top_deck" type="slide" axis="0 0 1" range="0 0.25"/>
+          <geom name="chassis_plate_top_visual" class="visual" type="mesh" mesh="chassis_plate_top_vis"
+                pos="0 0 0.2312" material="carbon_weave"/>
+          <geom name="chassis_accent_trim_visual" class="visual" type="mesh" mesh="chassis_accent_trim_vis"
+                pos="0 0 0.2282" material="accent_blue"/>
+          <geom name="avionics_rollcage_visual" class="visual" type="mesh" mesh="avionics_rollcage_vis"
+                pos="0 0 0.1792" material="gunmetal"/>
+          <geom name="deck_bolt_0_visual" class="visual" type="cylinder" pos="0.1035 0.0429 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_1_visual" class="visual" type="cylinder" pos="0.0429 0.1035 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_2_visual" class="visual" type="cylinder" pos="-0.0429 0.1035 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_3_visual" class="visual" type="cylinder" pos="-0.1035 0.0429 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_4_visual" class="visual" type="cylinder" pos="-0.1035 -0.0429 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_5_visual" class="visual" type="cylinder" pos="-0.0429 -0.1035 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_6_visual" class="visual" type="cylinder" pos="0.0429 -0.1035 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="deck_bolt_7_visual" class="visual" type="cylinder" pos="0.1035 -0.0429 0.2372" size="0.0042 0.0016" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_0_visual" class="visual" type="cylinder" pos="0.1075 0.0849 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_1_visual" class="visual" type="cylinder" pos="0.0849 0.1075 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_2_visual" class="visual" type="cylinder" pos="-0.0849 0.1075 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_3_visual" class="visual" type="cylinder" pos="-0.1075 0.0849 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_4_visual" class="visual" type="cylinder" pos="-0.1075 -0.0849 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_5_visual" class="visual" type="cylinder" pos="-0.0849 -0.1075 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_6_visual" class="visual" type="cylinder" pos="0.0849 -0.1075 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+          <geom name="arm_lug_bolt_7_visual" class="visual" type="cylinder" pos="0.1075 -0.0849 0.2372" size="0.0036 0.0014" material="cnc_alu"/>
+        </body>
+
+        <!-- BATCH 1c: Reinforced Carbon T-Skid Landing Gear -->
+        <body name="exp_landing_gear" pos="0 0 0">
+          <inertial pos="0 0 0.06" mass="0.12" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_landing_gear" type="slide" axis="0 0 -1" range="0 0.30"/>
+          <geom name="skid_left_mount_rear_visual" class="visual" type="box"
+                pos="-0.068 0.082 0.1762" size="0.012 0.011 0.008" material="brushed_alu_mat"/>
+          <geom name="skid_left_mount_front_visual" class="visual" type="box"
+                pos="0.068 0.082 0.1762" size="0.012 0.011 0.008" material="brushed_alu_mat"/>
+          <geom name="skid_left_leg_rear_visual" class="visual" type="capsule"
+                fromto="-0.068 0.082 0.1792 -0.098 0.132 0.0172" size="0.0072" material="carbon_weave"/>
+          <geom name="skid_left_leg_front_visual" class="visual" type="capsule"
+                fromto="0.068 0.082 0.1792 0.098 0.132 0.0172" size="0.0072" material="carbon_weave"/>
+          <geom name="skid_left_brace_visual" class="visual" type="capsule"
+                fromto="-0.084 0.109 0.0932 0.084 0.109 0.0932" size="0.0044" material="carbon_weave"/>
+          <geom name="skid_left_tube_visual" class="visual" type="capsule"
+                fromto="-0.165 0.132 0.0142 0.165 0.132 0.0142" size="0.0092" material="carbon_weave"/>
+          <geom name="skid_left_tjoint_rear_visual" class="visual" type="mesh" mesh="skid_tjoint_vis"
+                pos="-0.098 0.132 0.0142" material="brushed_alu_mat"/>
+          <geom name="skid_left_tjoint_front_visual" class="visual" type="mesh" mesh="skid_tjoint_vis"
+                pos="0.098 0.132 0.0142" material="brushed_alu_mat"/>
+          <geom name="skid_left_foot_front_visual" class="visual" type="mesh" mesh="skid_foot_vis"
+                pos="0.164 0.132 0.0142" material="rubber_black"/>
+          <geom name="skid_left_foot_rear_visual" class="visual" type="mesh" mesh="skid_foot_vis"
+                pos="-0.164 0.132 0.0142" euler="0 0 3.141593" material="rubber_black"/>
+
+          <geom name="skid_right_mount_rear_visual" class="visual" type="box"
+                pos="-0.068 -0.082 0.1762" size="0.012 0.011 0.008" material="brushed_alu_mat"/>
+          <geom name="skid_right_mount_front_visual" class="visual" type="box"
+                pos="0.068 -0.082 0.1762" size="0.012 0.011 0.008" material="brushed_alu_mat"/>
+          <geom name="skid_right_leg_rear_visual" class="visual" type="capsule"
+                fromto="-0.068 -0.082 0.1792 -0.098 -0.132 0.0172" size="0.0072" material="carbon_weave"/>
+          <geom name="skid_right_leg_front_visual" class="visual" type="capsule"
+                fromto="0.068 -0.082 0.1792 0.098 -0.132 0.0172" size="0.0072" material="carbon_weave"/>
+          <geom name="skid_right_brace_visual" class="visual" type="capsule"
+                fromto="-0.084 -0.109 0.0932 0.084 -0.109 0.0932" size="0.0044" material="carbon_weave"/>
+          <geom name="skid_right_tube_visual" class="visual" type="capsule"
+                fromto="-0.165 -0.132 0.0142 0.165 -0.132 0.0142" size="0.0092" material="carbon_weave"/>
+          <geom name="skid_right_tjoint_rear_visual" class="visual" type="mesh" mesh="skid_tjoint_vis"
+                pos="-0.098 -0.132 0.0142" material="brushed_alu_mat"/>
+          <geom name="skid_right_tjoint_front_visual" class="visual" type="mesh" mesh="skid_tjoint_vis"
+                pos="0.098 -0.132 0.0142" material="brushed_alu_mat"/>
+          <geom name="skid_right_foot_front_visual" class="visual" type="mesh" mesh="skid_foot_vis"
+                pos="0.164 -0.132 0.0142" material="rubber_black"/>
+          <geom name="skid_right_foot_rear_visual" class="visual" type="mesh" mesh="skid_foot_vis"
+                pos="-0.164 -0.132 0.0142" euler="0 0 3.141593" material="rubber_black"/>
+        </body>
+
+        <!-- BATCH 2a: 4x Arms, Folding Clamps, 40A FOC ESCs, Vented BLDC Motors & Twisted NACA Props -->
+
+        <!-- Arm fl Subassembly (slides radially outward along +45 deg) -->
+        <body name="exp_arm_fl" pos="0 0 0">
+          <inertial pos="0.1495 0.1495 0.2092" mass="0.20" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_arm_fl" type="slide" axis="0.707107 0.707107 0.000000" range="0 0.25"/>
+          <geom name="arm_fl_boom_visual" class="visual" type="capsule"
+                fromto="0.0598 0.0598 0.2022 0.2231 0.2231 0.2042"
+                size="0.0125" material="carbon_weave"/>
+          <geom name="arm_fl_folding_clamp_visual" class="visual" type="mesh" mesh="folding_clamp_vis"
+                pos="0.1012 0.1012 0.2032" euler="0 0 0.785398" material="cnc_red"/>
+          <geom name="arm_fl_clamp_knob_visual" class="visual" type="mesh" mesh="clamp_knob_vis"
+                pos="0.0885 0.1139 0.2032" euler="0 0 0.785398" material="brushed_alu_mat"/>
+          <geom name="arm_fl_esc_visual" class="visual" type="mesh" mesh="esc_housing_vis"
+                pos="0.1541 0.1541 0.2032" euler="0 0 0.785398" material="esc_body"/>
+          <geom name="arm_fl_esc_heatsink_visual" class="visual" type="mesh" mesh="esc_heatsink_vis"
+                pos="0.1541 0.1541 0.2142" euler="0 0 0.785398" material="brushed_alu_mat"/>
+          <geom name="arm_fl_cable_conduit_visual" class="visual" type="capsule"
+                fromto="0.1012 0.1012 0.1902 0.2139 0.2139 0.1932"
+                size="0.0028" material="rubber_black"/>
+          <geom name="arm_fl_esc_led_visual" class="visual" type="sphere"
+                pos="0.1428 0.1654 0.2052" size="0.0028" material="led_green"/>
+          <geom name="motor_fl_mount_visual" class="visual" type="mesh" mesh="motor_mount_base_vis"
+                pos="0.2300 0.2300 0.2042" euler="0 0 0.785398" material="carbon_weave"/>
+          <geom name="motor_fl_stator_visual" class="visual" type="mesh" mesh="motor_stator_vis"
+                pos="0.2300 0.2300 0.2112" material="copper_coil"/>
+          <geom name="motor_fl_bell_visual" class="visual" type="mesh" mesh="motor_bell_vis"
+                pos="0.2300 0.2300 0.2182" material="gunmetal"/>
+          <geom name="motor_fl_spinner_visual" class="visual" type="mesh" mesh="motor_spinner_vis"
+                pos="0.2300 0.2300 0.2432" material="brushed_alu_mat"/>
+          <geom name="motor_fl_led_bezel_visual" class="visual" type="cylinder"
+                pos="0.2300 0.2300 0.1932" size="0.0115 0.0035" material="gunmetal"/>
+          <geom name="motor_fl_nav_led_visual" class="visual" type="sphere"
+                pos="0.2300 0.2300 0.1892" size="0.0092" material="led_green"/>
+
+          <!-- Rotor lifts +Z above motor bell AND spins smoothly! -->
+          <body name="rotor_fl" pos="0.2300 0.2300 0.2412">
+            <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
+            <joint name="slide_prop_fl" type="slide" axis="0 0 1" range="0 0.20"/>
+            <joint name="rotor_fl_spin_joint" type="hinge" axis="0 0 1"/>
+            <geom name="rotor_fl_blade_visual" class="visual" type="mesh"
+                  mesh="propeller_ccw_vis" material="prop_carbon"/>
+            <geom name="rotor_fl_tip_visual" class="visual" type="mesh"
+                  mesh="prop_tip_ccw_vis" material="prop_tip_yellow"/>
+            <geom name="rotor_fl_bolt_p_visual" class="visual" type="cylinder"
+                  pos="0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+            <geom name="rotor_fl_bolt_n_visual" class="visual" type="cylinder"
+                  pos="-0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+          </body>
+        </body>
+        <!-- Arm fr Subassembly (slides radially outward along -45 deg) -->
+        <body name="exp_arm_fr" pos="0 0 0">
+          <inertial pos="0.1495 -0.1495 0.2092" mass="0.20" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_arm_fr" type="slide" axis="0.707107 -0.707107 0.000000" range="0 0.25"/>
+          <geom name="arm_fr_boom_visual" class="visual" type="capsule"
+                fromto="0.0598 -0.0598 0.2022 0.2231 -0.2231 0.2042"
+                size="0.0125" material="carbon_weave"/>
+          <geom name="arm_fr_folding_clamp_visual" class="visual" type="mesh" mesh="folding_clamp_vis"
+                pos="0.1012 -0.1012 0.2032" euler="0 0 -0.785398" material="cnc_red"/>
+          <geom name="arm_fr_clamp_knob_visual" class="visual" type="mesh" mesh="clamp_knob_vis"
+                pos="0.1139 -0.0885 0.2032" euler="0 0 -0.785398" material="brushed_alu_mat"/>
+          <geom name="arm_fr_esc_visual" class="visual" type="mesh" mesh="esc_housing_vis"
+                pos="0.1541 -0.1541 0.2032" euler="0 0 -0.785398" material="esc_body"/>
+          <geom name="arm_fr_esc_heatsink_visual" class="visual" type="mesh" mesh="esc_heatsink_vis"
+                pos="0.1541 -0.1541 0.2142" euler="0 0 -0.785398" material="brushed_alu_mat"/>
+          <geom name="arm_fr_cable_conduit_visual" class="visual" type="capsule"
+                fromto="0.1012 -0.1012 0.1902 0.2139 -0.2139 0.1932"
+                size="0.0028" material="rubber_black"/>
+          <geom name="arm_fr_esc_led_visual" class="visual" type="sphere"
+                pos="0.1654 -0.1428 0.2052" size="0.0028" material="led_green"/>
+          <geom name="motor_fr_mount_visual" class="visual" type="mesh" mesh="motor_mount_base_vis"
+                pos="0.2300 -0.2300 0.2042" euler="0 0 -0.785398" material="carbon_weave"/>
+          <geom name="motor_fr_stator_visual" class="visual" type="mesh" mesh="motor_stator_vis"
+                pos="0.2300 -0.2300 0.2112" material="copper_coil"/>
+          <geom name="motor_fr_bell_visual" class="visual" type="mesh" mesh="motor_bell_vis"
+                pos="0.2300 -0.2300 0.2182" material="gunmetal"/>
+          <geom name="motor_fr_spinner_visual" class="visual" type="mesh" mesh="motor_spinner_vis"
+                pos="0.2300 -0.2300 0.2432" material="brushed_alu_mat"/>
+          <geom name="motor_fr_led_bezel_visual" class="visual" type="cylinder"
+                pos="0.2300 -0.2300 0.1932" size="0.0115 0.0035" material="gunmetal"/>
+          <geom name="motor_fr_nav_led_visual" class="visual" type="sphere"
+                pos="0.2300 -0.2300 0.1892" size="0.0092" material="led_red"/>
+
+          <!-- Rotor lifts +Z above motor bell AND spins smoothly! -->
+          <body name="rotor_fr" pos="0.2300 -0.2300 0.2412">
+            <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
+            <joint name="slide_prop_fr" type="slide" axis="0 0 1" range="0 0.20"/>
+            <joint name="rotor_fr_spin_joint" type="hinge" axis="0 0 1"/>
+            <geom name="rotor_fr_blade_visual" class="visual" type="mesh"
+                  mesh="propeller_cw_vis" material="prop_carbon"/>
+            <geom name="rotor_fr_tip_visual" class="visual" type="mesh"
+                  mesh="prop_tip_cw_vis" material="prop_tip_yellow"/>
+            <geom name="rotor_fr_bolt_p_visual" class="visual" type="cylinder"
+                  pos="0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+            <geom name="rotor_fr_bolt_n_visual" class="visual" type="cylinder"
+                  pos="-0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+          </body>
+        </body>
+        <!-- Arm rl Subassembly (slides radially outward along +135 deg) -->
+        <body name="exp_arm_rl" pos="0 0 0">
+          <inertial pos="-0.1495 0.1495 0.2092" mass="0.20" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_arm_rl" type="slide" axis="-0.707107 0.707107 0.000000" range="0 0.25"/>
+          <geom name="arm_rl_boom_visual" class="visual" type="capsule"
+                fromto="-0.0598 0.0598 0.2022 -0.2231 0.2231 0.2042"
+                size="0.0125" material="carbon_weave"/>
+          <geom name="arm_rl_folding_clamp_visual" class="visual" type="mesh" mesh="folding_clamp_vis"
+                pos="-0.1012 0.1012 0.2032" euler="0 0 2.356194" material="cnc_red"/>
+          <geom name="arm_rl_clamp_knob_visual" class="visual" type="mesh" mesh="clamp_knob_vis"
+                pos="-0.1139 0.0885 0.2032" euler="0 0 2.356194" material="brushed_alu_mat"/>
+          <geom name="arm_rl_esc_visual" class="visual" type="mesh" mesh="esc_housing_vis"
+                pos="-0.1541 0.1541 0.2032" euler="0 0 2.356194" material="esc_body"/>
+          <geom name="arm_rl_esc_heatsink_visual" class="visual" type="mesh" mesh="esc_heatsink_vis"
+                pos="-0.1541 0.1541 0.2142" euler="0 0 2.356194" material="brushed_alu_mat"/>
+          <geom name="arm_rl_cable_conduit_visual" class="visual" type="capsule"
+                fromto="-0.1012 0.1012 0.1902 -0.2139 0.2139 0.1932"
+                size="0.0028" material="rubber_black"/>
+          <geom name="arm_rl_esc_led_visual" class="visual" type="sphere"
+                pos="-0.1654 0.1428 0.2052" size="0.0028" material="led_green"/>
+          <geom name="motor_rl_mount_visual" class="visual" type="mesh" mesh="motor_mount_base_vis"
+                pos="-0.2300 0.2300 0.2042" euler="0 0 2.356194" material="carbon_weave"/>
+          <geom name="motor_rl_stator_visual" class="visual" type="mesh" mesh="motor_stator_vis"
+                pos="-0.2300 0.2300 0.2112" material="copper_coil"/>
+          <geom name="motor_rl_bell_visual" class="visual" type="mesh" mesh="motor_bell_vis"
+                pos="-0.2300 0.2300 0.2182" material="gunmetal"/>
+          <geom name="motor_rl_spinner_visual" class="visual" type="mesh" mesh="motor_spinner_vis"
+                pos="-0.2300 0.2300 0.2432" material="brushed_alu_mat"/>
+          <geom name="motor_rl_led_bezel_visual" class="visual" type="cylinder"
+                pos="-0.2300 0.2300 0.1932" size="0.0115 0.0035" material="gunmetal"/>
+          <geom name="motor_rl_nav_led_visual" class="visual" type="sphere"
+                pos="-0.2300 0.2300 0.1892" size="0.0092" material="led_blue"/>
+
+          <!-- Rotor lifts +Z above motor bell AND spins smoothly! -->
+          <body name="rotor_rl" pos="-0.2300 0.2300 0.2412">
+            <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
+            <joint name="slide_prop_rl" type="slide" axis="0 0 1" range="0 0.20"/>
+            <joint name="rotor_rl_spin_joint" type="hinge" axis="0 0 1"/>
+            <geom name="rotor_rl_blade_visual" class="visual" type="mesh"
+                  mesh="propeller_cw_vis" material="prop_carbon"/>
+            <geom name="rotor_rl_tip_visual" class="visual" type="mesh"
+                  mesh="prop_tip_cw_vis" material="prop_tip_yellow"/>
+            <geom name="rotor_rl_bolt_p_visual" class="visual" type="cylinder"
+                  pos="0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+            <geom name="rotor_rl_bolt_n_visual" class="visual" type="cylinder"
+                  pos="-0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+          </body>
+        </body>
+        <!-- Arm rr Subassembly (slides radially outward along -135 deg) -->
+        <body name="exp_arm_rr" pos="0 0 0">
+          <inertial pos="-0.1495 -0.1495 0.2092" mass="0.20" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_arm_rr" type="slide" axis="-0.707107 -0.707107 0.000000" range="0 0.25"/>
+          <geom name="arm_rr_boom_visual" class="visual" type="capsule"
+                fromto="-0.0598 -0.0598 0.2022 -0.2231 -0.2231 0.2042"
+                size="0.0125" material="carbon_weave"/>
+          <geom name="arm_rr_folding_clamp_visual" class="visual" type="mesh" mesh="folding_clamp_vis"
+                pos="-0.1012 -0.1012 0.2032" euler="0 0 -2.356194" material="cnc_red"/>
+          <geom name="arm_rr_clamp_knob_visual" class="visual" type="mesh" mesh="clamp_knob_vis"
+                pos="-0.0885 -0.1139 0.2032" euler="0 0 -2.356194" material="brushed_alu_mat"/>
+          <geom name="arm_rr_esc_visual" class="visual" type="mesh" mesh="esc_housing_vis"
+                pos="-0.1541 -0.1541 0.2032" euler="0 0 -2.356194" material="esc_body"/>
+          <geom name="arm_rr_esc_heatsink_visual" class="visual" type="mesh" mesh="esc_heatsink_vis"
+                pos="-0.1541 -0.1541 0.2142" euler="0 0 -2.356194" material="brushed_alu_mat"/>
+          <geom name="arm_rr_cable_conduit_visual" class="visual" type="capsule"
+                fromto="-0.1012 -0.1012 0.1902 -0.2139 -0.2139 0.1932"
+                size="0.0028" material="rubber_black"/>
+          <geom name="arm_rr_esc_led_visual" class="visual" type="sphere"
+                pos="-0.1428 -0.1654 0.2052" size="0.0028" material="led_green"/>
+          <geom name="motor_rr_mount_visual" class="visual" type="mesh" mesh="motor_mount_base_vis"
+                pos="-0.2300 -0.2300 0.2042" euler="0 0 -2.356194" material="carbon_weave"/>
+          <geom name="motor_rr_stator_visual" class="visual" type="mesh" mesh="motor_stator_vis"
+                pos="-0.2300 -0.2300 0.2112" material="copper_coil"/>
+          <geom name="motor_rr_bell_visual" class="visual" type="mesh" mesh="motor_bell_vis"
+                pos="-0.2300 -0.2300 0.2182" material="gunmetal"/>
+          <geom name="motor_rr_spinner_visual" class="visual" type="mesh" mesh="motor_spinner_vis"
+                pos="-0.2300 -0.2300 0.2432" material="brushed_alu_mat"/>
+          <geom name="motor_rr_led_bezel_visual" class="visual" type="cylinder"
+                pos="-0.2300 -0.2300 0.1932" size="0.0115 0.0035" material="gunmetal"/>
+          <geom name="motor_rr_nav_led_visual" class="visual" type="sphere"
+                pos="-0.2300 -0.2300 0.1892" size="0.0092" material="led_blue"/>
+
+          <!-- Rotor lifts +Z above motor bell AND spins smoothly! -->
+          <body name="rotor_rr" pos="-0.2300 -0.2300 0.2412">
+            <inertial pos="0 0 0" mass="0.005" diaginertia="2e-6 2e-6 4e-6"/>
+            <joint name="slide_prop_rr" type="slide" axis="0 0 1" range="0 0.20"/>
+            <joint name="rotor_rr_spin_joint" type="hinge" axis="0 0 1"/>
+            <geom name="rotor_rr_blade_visual" class="visual" type="mesh"
+                  mesh="propeller_ccw_vis" material="prop_carbon"/>
+            <geom name="rotor_rr_tip_visual" class="visual" type="mesh"
+                  mesh="prop_tip_ccw_vis" material="prop_tip_yellow"/>
+            <geom name="rotor_rr_bolt_p_visual" class="visual" type="cylinder"
+                  pos="0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+            <geom name="rotor_rr_bolt_n_visual" class="visual" type="cylinder"
+                  pos="-0.016 0 0.006" size="0.0030 0.0018" material="cnc_alu"/>
+          </body>
+        </body>
+
+        <!-- BATCH 2b: Rugged Fireproof 6S 16,000 mAh Smart LiPo Pack -->
+        <body name="exp_battery" pos="0 0 0">
+          <inertial pos="-0.02 0 0.1332" mass="1.45" diaginertia="2e-3 2e-3 2e-3"/>
+          <joint name="slide_battery" type="slide" axis="0 0 -1" range="0 0.25"/>
+          <geom name="battery_tray_visual" class="visual" type="box"
+                pos="-0.020 0 0.1692" size="0.088 0.048 0.0038" material="carbon_weave"/>
+          <geom name="battery_hardcase_visual" class="visual" type="mesh" mesh="battery_hardcase_vis"
+                pos="-0.020 0 0.1332" material="fireproof_case"/>
+          <geom name="battery_strap_rear_visual" class="visual" type="box"
+                pos="-0.054 0 0.1332" size="0.0115 0.0478 0.0338" material="rubber_black"/>
+          <geom name="battery_strap_front_visual" class="visual" type="box"
+                pos="0.014 0 0.1332" size="0.0115 0.0478 0.0338" material="rubber_black"/>
+          <geom name="battery_buckle_rear_visual" class="visual" type="box"
+                pos="-0.054 -0.0485 0.1332" size="0.013 0.0025 0.011" material="brushed_alu_mat"/>
+          <geom name="battery_buckle_front_visual" class="visual" type="box"
+                pos="0.014 -0.0485 0.1332" size="0.013 0.0025 0.011" material="brushed_alu_mat"/>
+          <geom name="battery_latch_visual" class="visual" type="box"
+                pos="-0.106 0 0.1252" size="0.0045 0.020 0.011" material="brushed_alu_mat"/>
+          <geom name="battery_soc_led_0_visual" class="visual" type="box" pos="-0.1065 -0.0150 0.1432" size="0.0015 0.0032 0.0022" material="led_green"/>
+          <geom name="battery_soc_led_1_visual" class="visual" type="box" pos="-0.1065 -0.0050 0.1432" size="0.0015 0.0032 0.0022" material="led_green"/>
+          <geom name="battery_soc_led_2_visual" class="visual" type="box" pos="-0.1065 0.0050 0.1432" size="0.0015 0.0032 0.0022" material="led_green"/>
+          <geom name="battery_soc_led_3_visual" class="visual" type="box" pos="-0.1065 0.0150 0.1432" size="0.0015 0.0032 0.0022" material="led_green"/>
+          <geom name="battery_xt90_visual" class="visual" type="box"
+                pos="-0.075 0.048 0.1532" size="0.0095 0.0072 0.0062" material="xt90_yellow"/>
+          <geom name="battery_cables_visual" class="visual" type="mesh" mesh="battery_cables_vis"
+                pos="0 0 0.1792" material="rubber_black"/>
+        </body>
+
+        <!-- BATCH 3a: Flight Controller (Vibration-Damped Pixhawk / PX4 Cube) -->
+        <body name="exp_px4" pos="0 0 0">
+          <inertial pos="0.044 0 0.2552" mass="0.12" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_px4" type="slide" axis="0.319219 0.000000 0.947681" range="0 0.30"/>
+          <geom name="px4_damper_0_visual" class="visual" type="cylinder" pos="0.0220 -0.0180 0.2392" size="0.0055 0.0040" material="px4_orange"/>
+          <geom name="px4_damper_1_visual" class="visual" type="cylinder" pos="0.0220 0.0180 0.2392" size="0.0055 0.0040" material="px4_orange"/>
+          <geom name="px4_damper_2_visual" class="visual" type="cylinder" pos="0.0660 -0.0180 0.2392" size="0.0055 0.0040" material="px4_orange"/>
+          <geom name="px4_damper_3_visual" class="visual" type="cylinder" pos="0.0660 0.0180 0.2392" size="0.0055 0.0040" material="px4_orange"/>
+          <geom name="px4_carrier_visual" class="visual" type="mesh" mesh="px4_carrier_vis"
+                pos="0.044 0 0.2452" material="pcb_blue"/>
+          <geom name="px4_cube_visual" class="visual" type="mesh" mesh="px4_cube_case_vis"
+                pos="0.044 0 0.2592" material="px4_case"/>
+          <geom name="px4_orange_collar_visual" class="visual" type="box"
+                pos="0.044 0 0.2727" size="0.012 0.012 0.0008" material="px4_orange"/>
+          <geom name="px4_status_led_visual" class="visual" type="box"
+                pos="0.0665 0 0.2592" size="0.0018 0.009 0.0028" material="led_green"/>
+        </body>
+
+        <!-- BATCH 3b: Edge AI Compute (NVIDIA Jetson Orin Nano + 11-Fin Heatsink + 7-Blade Fan) -->
+        <body name="exp_jetson" pos="0 0 0">
+          <inertial pos="-0.048 0 0.2542" mass="0.18" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_jetson" type="slide" axis="-0.360994 0.000000 0.932568" range="0 0.30"/>
+          <geom name="jetson_pcb_visual" class="visual" type="box"
+                pos="-0.048 0 0.2442" size="0.041 0.033 0.0035" material="pcb_trace_mat"/>
+          <geom name="jetson_heatsink_visual" class="visual" type="mesh" mesh="jetson_heatsink_vis"
+                pos="-0.048 0 0.2532" material="gunmetal"/>
+          <geom name="jetson_fan_blades_visual" class="visual" type="mesh" mesh="jetson_fan_blades_vis"
+                pos="-0.048 0 0.2602" material="prop_carbon"/>
+          <geom name="jetson_fan_ring_visual" class="visual" type="mesh" mesh="jetson_fan_ring_vis"
+                pos="-0.048 0 0.2662" material="nvidia_green"/>
+          <geom name="jetson_io_shield_visual" class="visual" type="box"
+                pos="-0.086 0.012 0.2482" size="0.005 0.012 0.006" material="brushed_alu_mat"/>
+          <geom name="jetson_standoff_fl_visual" class="visual" type="cylinder"
+                pos="-0.014 0.027 0.2402" size="0.0028 0.0045" material="gold_lens"/>
+          <geom name="jetson_standoff_fr_visual" class="visual" type="cylinder"
+                pos="-0.014 -0.027 0.2402" size="0.0028 0.0045" material="gold_lens"/>
+          <geom name="jetson_standoff_rl_visual" class="visual" type="cylinder"
+                pos="-0.082 0.027 0.2402" size="0.0028 0.0045" material="gold_lens"/>
+          <geom name="jetson_standoff_rr_visual" class="visual" type="cylinder"
+                pos="-0.082 -0.027 0.2402" size="0.0028 0.0045" material="gold_lens"/>
+        </body>
+
+        <!-- BATCH 4: Articulated 2-Axis Dual EO Optical Zoom + LWIR Thermal Gimbal -->
+        <body name="exp_gimbal" pos="0 0 0">
+          <inertial pos="0.122 0 0.1642" mass="0.03" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_gimbal" type="slide" axis="0.920691 0.000000 -0.390293" range="0 0.30"/>
+          <geom name="gimbal_mount_top_visual" class="visual" type="mesh" mesh="gimbal_mount_plate_vis"
+                pos="0.122 0 0.1772" material="carbon_weave"/>
+          <geom name="gimbal_damper_0_visual" class="visual" type="mesh" mesh="gimbal_damper_vis" pos="0.1000 -0.0220 0.1687" material="rubber_black"/>
+          <geom name="gimbal_damper_1_visual" class="visual" type="mesh" mesh="gimbal_damper_vis" pos="0.1000 0.0220 0.1687" material="rubber_black"/>
+          <geom name="gimbal_damper_2_visual" class="visual" type="mesh" mesh="gimbal_damper_vis" pos="0.1440 -0.0220 0.1687" material="rubber_black"/>
+          <geom name="gimbal_damper_3_visual" class="visual" type="mesh" mesh="gimbal_damper_vis" pos="0.1440 0.0220 0.1687" material="rubber_black"/>
+          <geom name="gimbal_mount_bot_visual" class="visual" type="mesh" mesh="gimbal_mount_plate_vis"
+                pos="0.122 0 0.1602" material="carbon_weave"/>
+
+          <body name="gimbal_roll" pos="0.122 0 0.1432">
+            <inertial pos="0 0 0" mass="0.04" diaginertia="1e-4 1e-4 1e-4"/>
+            <joint name="gimbal_roll_joint" type="hinge" axis="1 0 0" range="-0.55 0.55"/>
+            <geom name="gimbal_roll_motor_visual" class="visual" type="mesh" mesh="gimbal_motor_drum_vis"
+                  pos="-0.024 0 0.002" material="gunmetal"/>
+            <geom name="gimbal_roll_yoke_visual" class="visual" type="mesh" mesh="gimbal_roll_yoke_vis"
+                  pos="0 0 0" material="brushed_alu_mat"/>
+            <geom name="gimbal_pitch_motor_left_visual" class="visual" type="mesh" mesh="gimbal_motor_drum_vis"
+                  pos="0.008 0.043 -0.024" euler="0 0 1.570796" material="gunmetal"/>
+            <geom name="gimbal_pitch_motor_right_visual" class="visual" type="mesh" mesh="gimbal_motor_drum_vis"
+                  pos="0.008 -0.043 -0.024" euler="0 0 -1.570796" material="gunmetal"/>
+
+            <body name="gimbal_pitch" pos="0.008 0 -0.024">
+              <inertial pos="0 0 0" mass="0.06" diaginertia="1e-4 1e-4 1e-4"/>
+              <joint name="gimbal_pitch_joint" type="hinge" axis="0 1 0" range="-0.35 1.15"/>
+              <geom name="gimbal_turret_visual" class="visual" type="mesh" mesh="gimbal_pitch_turret_vis"
+                    pos="0 0 0" material="gunmetal"/>
+              <geom name="eo_lens_barrel_visual" class="visual" type="mesh" mesh="eo_lens_barrel_vis"
+                    pos="0.031 0.0165 0" material="carbon_weave"/>
+              <geom name="eo_lens_glass_visual" class="visual" type="mesh" mesh="eo_lens_glass_vis"
+                    pos="0.031 0.0165 0" material="eo_sapphire"/>
+              <geom name="lwir_lens_barrel_visual" class="visual" type="mesh" mesh="lwir_lens_barrel_vis"
+                    pos="0.031 -0.0165 0" material="cnc_red"/>
+              <geom name="lwir_lens_glass_visual" class="visual" type="mesh" mesh="lwir_lens_glass_vis"
+                    pos="0.031 -0.0165 0" material="gold_lens"/>
+            </body>
+          </body>
+        </body>
+
+        <!-- BATCH 5a: Dual-Band RTK-GNSS Mast & Radome -->
+        <body name="exp_rtk" pos="0 0 0">
+          <inertial pos="0.012 0.068 0.3192" mass="0.08" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_rtk" type="slide" axis="0.079960 0.449775 0.889555" range="0 0.30"/>
+          <geom name="rtk_mast_base_visual" class="visual" type="mesh" mesh="rtk_mast_base_vis"
+                pos="0.012 0.068 0.2352" material="brushed_alu_mat"/>
+          <geom name="rtk_mast_rod_visual" class="visual" type="cylinder"
+                pos="0.012 0.068 0.2972" size="0.0046 0.048" material="carbon_weave"/>
+          <geom name="rtk_dome_visual" class="visual" type="mesh" mesh="rtk_dome_vis"
+                pos="0.012 0.068 0.3512" material="rtk_white"/>
+          <geom name="rtk_seam_ring_visual" class="visual" type="cylinder"
+                pos="0.012 0.068 0.3522" size="0.0362 0.0010" material="gunmetal"/>
+          <geom name="rtk_base_ring_visual" class="visual" type="cylinder"
+                pos="0.012 0.068 0.3422" size="0.0335 0.0022" material="brushed_alu_mat"/>
+          <geom name="rtk_led_ring_visual" class="visual" type="cylinder"
+                pos="0.012 0.068 0.3452" size="0.0358 0.0014" material="led_cyan"/>
+        </body>
+
+        <!-- BATCH 5b: Downward Dual-Optic Laser Altimeter Pod -->
+        <body name="exp_lidar" pos="0 0 0">
+          <inertial pos="0.045 0.052 0.1652" mass="0.04" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_lidar" type="slide" axis="0.349843 0.719676 -0.599730" range="0 0.25"/>
+          <geom name="lidar_pod_visual" class="visual" type="mesh" mesh="lidar_pod_vis"
+                pos="0.045 0.052 0.1662" material="gunmetal"/>
+          <geom name="lidar_tx_lens_visual" class="visual" type="cylinder"
+                pos="0.045 0.046 0.1547" size="0.0052 0.0032" material="lidar_red_optic"/>
+          <geom name="lidar_rx_lens_visual" class="visual" type="cylinder"
+                pos="0.045 0.058 0.1547" size="0.0052 0.0032" material="eo_sapphire"/>
+        </body>
+
+        <!-- BATCH 6a: Rear Tactical Ad-Hoc Mesh Radio + Dual MIMO Dipoles -->
+        <body name="exp_mesh_radio" pos="0 0 0">
+          <inertial pos="-0.11 0 0.2192" mass="0.12" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_mesh_radio" type="slide" axis="-0.960000 0.000000 0.280000" range="0 0.30"/>
+          <geom name="mesh_radio_visual" class="visual" type="mesh" mesh="mesh_radio_body_vis"
+                pos="-0.106 0 0.2072" material="brushed_alu_mat"/>
+          <geom name="mesh_sma_left_visual" class="visual" type="cylinder"
+                pos="-0.118 0.020 0.2212" size="0.0048 0.0045" material="gold_lens"/>
+          <geom name="mesh_sma_right_visual" class="visual" type="cylinder"
+                pos="-0.118 -0.020 0.2212" size="0.0048 0.0045" material="gold_lens"/>
+          <geom name="mesh_dipole_left_visual" class="visual" type="mesh" mesh="dipole_antenna_vis"
+                pos="-0.118 0.020 0.2242" euler="-0.383972 -0.349066 0" material="rubber_black"/>
+          <geom name="mesh_dipole_right_visual" class="visual" type="mesh" mesh="dipole_antenna_vis"
+                pos="-0.118 -0.020 0.2242" euler="0.383972 -0.349066 0" material="rubber_black"/>
+        </body>
+
+        <!-- BATCH 6b: Side 4G/5G Cellular Telemetry Modem + Paddle Antenna -->
+        <body name="exp_cellular" pos="0 0 0">
+          <inertial pos="0.01 -0.095 0.2192" mass="0.04" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_cellular" type="slide" axis="0.000000 -0.960000 0.280000" range="0 0.30"/>
+          <geom name="cellular_modem_visual" class="visual" type="mesh" mesh="lidar_pod_vis"
+                pos="0.010 -0.088 0.2072" material="gunmetal"/>
+          <geom name="cellular_sma_visual" class="visual" type="cylinder"
+                pos="0.010 -0.105 0.2152" size="0.0045 0.005" material="gold_lens"/>
+          <geom name="cellular_paddle_visual" class="visual" type="mesh" mesh="cellular_paddle_vis"
+                pos="0.010 -0.105 0.2182" material="rubber_black"/>
+        </body>
+
+        <!-- BATCH 6c: Dedicated ADS-B In Receiver + 1090 MHz Whip -->
+        <body name="exp_adsb" pos="0 0 0">
+          <inertial pos="0.072 -0.052 0.2692" mass="0.03" diaginertia="1e-4 1e-4 1e-4"/>
+          <joint name="slide_adsb" type="slide" axis="0.399900 -0.579855 0.709823" range="0 0.30"/>
+          <geom name="adsb_receiver_visual" class="visual" type="mesh" mesh="adsb_module_vis"
+                pos="0.072 -0.052 0.2432" material="cnc_red"/>
+          <geom name="adsb_sma_visual" class="visual" type="cylinder"
+                pos="0.072 -0.052 0.2532" size="0.0048 0.0040" material="gold_lens"/>
+          <geom name="adsb_coil_visual" class="visual" type="cylinder"
+                pos="0.072 -0.052 0.2742" size="0.0052 0.0095" material="rubber_black"/>
+          <geom name="adsb_whip_visual" class="visual" type="cylinder"
+                pos="0.072 -0.052 0.2972" size="0.0024 0.036" material="gold_lens"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+</mujoco>
