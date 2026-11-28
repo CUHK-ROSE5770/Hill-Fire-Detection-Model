@@ -47,6 +47,7 @@ from contracts import (
     SECTION4_DIR,
     compute_thermal_delta,
     local_enu_to_wgs84,
+    resolve_section4_onnx_model,
 )
 from build_mjcf import eval_hillside_z
 from run_mujoco_demos import (
@@ -105,6 +106,7 @@ def compose_overview_hud(
     min_sep_full_m: float,
     geo_wgs84: tuple[float, float, float] | None,
     fonts: dict,
+    model_label: str = "v8n_aerial_aug (640)",
 ) -> np.ndarray:
     """Clean broadcast-style aerial swarm overlay with optional live UAV-3 FPV+ONNX PiP."""
     base = Image.fromarray(wide_rgb, mode="RGB").convert("RGBA")
@@ -180,7 +182,7 @@ def compose_overview_hud(
                                fill=(10, 15, 22, 220), outline=(65, 225, 165, 225), width=2)
         fps_est = 1000.0 / max(onnx_ms, 1.0)
         draw.text((px0 + 4, py0 - 19),
-                  f"LIVE UAV-3 FPV | v8n_aug {onnx_ms:4.1f}ms ({min(199.0, fps_est):3.0f} FPS)",
+                  f"UAV-3 FPV | {model_label} {onnx_ms:4.1f}ms ({min(199.0, fps_est):2.0f}FPS)",
                   fill=(130, 250, 200, 250), font=fonts["mono_sm"])
 
         comp = Image.alpha_composite(base, overlay).convert("RGB")
@@ -204,11 +206,12 @@ def run_hybrid_director_cut():
     out_dir = _THIS_DIR / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load Section 4's REAL trained YOLOv8n ONNX model
-    onnx_path = SECTION4_DIR / "models" / "v8n_aug.onnx" if SECTION4_DIR is not None else None
-    if onnx_path is None or not onnx_path.exists():
-        onnx_path = SECTION4_DIR / "models" / "v8n_base.onnx"
-    detector = OnnxFireDetector(onnx_path, imgsz=256, conf=0.14, nms_iou=0.50)
+    # Load Section 4's REAL production 640x640 aerial-augmented YOLOv8n ONNX model
+    onnx_path = resolve_section4_onnx_model("v8n_aerial_aug.onnx")
+    if onnx_path is None:
+        raise FileNotFoundError("Section 4 ONNX model not found in Hill-Fire-Detection-Sim/section4_ai/models/")
+    detector = OnnxFireDetector(onnx_path, imgsz=None, conf=0.14, nms_iou=0.48)
+    model_label = f"{onnx_path.stem} ({detector.imgsz})"
     detector.predict(np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8))  # warm-up
 
     gate = ConfirmationGate(confidence=0.14, frames=3, association_iou=0.25, min_thermal_delta_c=5.0, thermal_hits=2)
@@ -485,7 +488,7 @@ def run_hybrid_director_cut():
             want_fpv_pip = (T_WIDE2_START <= t < T_FPV2_START) or (t >= T_WIDE3_START)
 
             obs_list = []
-            onnx_ms = 5.5
+            onnx_ms = 20.5
             max_consec = 0
             fpv_img_for_pip = None
 
@@ -556,7 +559,7 @@ def run_hybrid_director_cut():
                         eo_raw, lwir_c, t, fpv_phase, onnx_ms, obs_list, max_consec,
                         fire_confirmed, confirm_time, geo_wgs84, geo_err_m,
                         positions[2], vels[2], az_cam, math.degrees(el_cam), agl_full,
-                        positions, t_fire, fonts,
+                        positions, t_fire, fonts, model_label=model_label,
                     )
                 else:
                     fpv_img_for_pip = eo_raw
@@ -624,6 +627,7 @@ def run_hybrid_director_cut():
                     wide_raw, fpv_img_for_pip, obs_list, t, act_lbl, act_col,
                     u3_px, show_lock, sw_banner, fire_confirmed, rth_active,
                     onnx_ms, min_inter_dist_mj * 10.0, geo_wgs84, fonts,
+                    model_label=model_label,
                 )
 
             # Subtle 5-frame cross-fade flash right on FPV cut boundaries for broadcast smoothness
@@ -684,6 +688,7 @@ def run_hybrid_director_cut():
         "video_path": str(mp4_path),
         "storyboard_path": str(sb_path),
         "onnx_model_used": onnx_path.name,
+        "onnx_input_size": [detector.imgsz, detector.imgsz],
         "total_frames": len(frames),
         "fps": FPS,
         "duration_s": round(len(frames) / FPS, 2),

@@ -48,6 +48,7 @@ from contracts import (
     compute_thermal_delta,
     local_enu_to_wgs84,
     project_perimeter,
+    resolve_section4_onnx_model,
 )
 from build_mjcf import eval_hillside_z
 from run_mujoco_demos import (
@@ -290,11 +291,12 @@ def draw_corner_bracket_box(draw: ImageDraw.ImageDraw, box, color_rgb, label_txt
     ]:
         draw.line([(ax, ay), (bx, by)], fill=(r, g, b, 245), width=lw)
 
-    # Crisp label pill anchored cleanly above (or just inside top of) box
+    # Crisp label pill anchored cleanly above (or just inside top of) box, never behind top-right mini-map
     tb = draw.textbbox((0, 0), label_txt, font=font)
     tw, th = tb[2] - tb[0], tb[3] - tb[1]
     ty = max(min_label_y, y1 - th - 8)
-    tx = min(WIDTH - tw - 12, x1)
+    max_tx = (WIDTH - 210 - tw) if ty < 245 else (WIDTH - tw - 12)
+    tx = max(6, min(max_tx, x1))
     draw.rounded_rectangle([tx, ty, tx + tw + 10, ty + th + 6], radius=3, fill=(14, 18, 24, 215), outline=(r, g, b, 235), width=1)
     draw.text((tx + 5, ty + 2), label_txt, fill=(248, 250, 252, 255), font=font)
 
@@ -385,6 +387,7 @@ def compose_fpv_hud(
     positions: list[np.ndarray],
     t_fire: float,
     fonts: dict,
+    model_label: str = "v8n_aerial_aug (640)",
 ) -> np.ndarray:
     base = Image.fromarray(apply_subtle_lens_vignette(eo_rgb), mode="RGB").convert("RGBA")
     overlay = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
@@ -441,7 +444,7 @@ def compose_fpv_hud(
 
     # Right Live ONNX FPS & Clock
     fps_est = 1000.0 / max(onnx_ms, 1.0)
-    right_txt = f"v8n_aug.onnx: {onnx_ms:4.1f}ms ({min(199.0, fps_est):3.0f} FPS) | T+{t_mission:05.2f}s"
+    right_txt = f"{model_label}: {onnx_ms:4.1f}ms ({min(199.0, fps_est):3.0f} FPS) | T+{t_mission:05.2f}s"
     rb = draw.textbbox((0, 0), right_txt, font=fonts["mono_sm"])
     draw.text((WIDTH - (rb[2] - rb[0]) - 14, 13), right_txt, fill=(140, 235, 195, 245), font=fonts["mono_sm"])
 
@@ -532,11 +535,12 @@ def run_fpv_mission():
     out_dir = _THIS_DIR / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Prefer Section 4's augmented YOLOv8n ONNX checkpoint (strongest outdoor smoke/fire generalization)
-    onnx_path = SECTION4_DIR / "models" / "v8n_aug.onnx" if SECTION4_DIR is not None else None
-    if onnx_path is None or not onnx_path.exists():
-        onnx_path = SECTION4_DIR / "models" / "v8n_base.onnx"
-    detector = OnnxFireDetector(onnx_path, imgsz=256, conf=0.14, nms_iou=0.50)
+    # Prefer Section 4's production 640x640 aerial-augmented YOLOv8n ONNX checkpoint
+    onnx_path = resolve_section4_onnx_model("v8n_aerial_aug.onnx")
+    if onnx_path is None:
+        raise FileNotFoundError("Section 4 ONNX model not found in Hill-Fire-Detection-Sim/section4_ai/models/")
+    detector = OnnxFireDetector(onnx_path, imgsz=None, conf=0.14, nms_iou=0.48)
+    model_label = f"{onnx_path.stem} ({detector.imgsz})"
     # Warm up ONNX runtime so latency telemetry reflects true steady-state edge speed
     detector.predict(np.zeros((HEIGHT, WIDTH, 3), dtype=np.uint8))
 
@@ -806,7 +810,7 @@ def run_fpv_mission():
                 eo_raw, lwir_c, t, phase, onnx_ms, obs_list, max_consec,
                 fire_confirmed, confirm_time, geo_wgs84, geo_err_m,
                 positions[2], vels[2], az_cam, math.degrees(el_cam), agl_full,
-                positions, t_fire, fonts,
+                positions, t_fire, fonts, model_label=model_label,
             )
             frames.append(hud_frame)
 
@@ -858,6 +862,7 @@ def run_fpv_mission():
         "video_path": str(mp4_path),
         "storyboard_path": str(sb_path),
         "onnx_model_used": onnx_path.name,
+        "onnx_input_size": [detector.imgsz, detector.imgsz],
         "total_frames": len(frames),
         "fps": FPS,
         "duration_s": round(len(frames) / FPS, 2),

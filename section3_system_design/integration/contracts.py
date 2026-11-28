@@ -424,25 +424,60 @@ def export_alerts_geojson(alerts: list[GeolocalizedAlert], out_path: Path) -> di
 # ---------------------------------------------------------------------------
 # 4. Real Section 4 YOLOv8n ONNX Edge Inference Adapter (Pure numpy + onnxruntime)
 # ---------------------------------------------------------------------------
+DEFAULT_SECTION4_ONNX_MODEL = "v8n_aerial_aug.onnx"
+
+
+def resolve_section4_onnx_model(preferred: str = DEFAULT_SECTION4_ONNX_MODEL) -> Path | None:
+    """
+    Resolve Section 4's trained YOLOv8n ONNX checkpoint in priority order:
+      1. Caller-specified preferred model (default: `v8n_aerial_aug.onnx`, 640x640 aerial-tuned)
+      2. `v8n_aerial_aug.onnx` (640x640)
+      3. `v8n_base_640.onnx`   (640x640)
+      4. Legacy 256px baselines (`v8n_aug.onnx`, `v8n_base.onnx`)
+    """
+    if SECTION4_DIR is None:
+        return None
+    models_dir = SECTION4_DIR / "models"
+    candidates = [preferred, "v8n_aerial_aug.onnx", "v8n_base_640.onnx", "v8n_aug.onnx", "v8n_base.onnx"]
+    seen = set()
+    for name in candidates:
+        if name in seen:
+            continue
+        seen.add(name)
+        p = models_dir / name
+        if p.exists():
+            return p
+    return None
+
+
 class OnnxFireDetector:
     """
     Lightweight batch-1 YOLOv8 ONNX detector running Section 4's trained
-    `v8n_base.onnx` / `v8n_aug.onnx` weights directly via `onnxruntime`
-    (zero PyTorch/Ultralytics dependency at integration runtime).
+    640x640 (`v8n_aerial_aug.onnx`, `v8n_base_640.onnx`) or legacy 256x256 weights
+    directly via `onnxruntime` (zero PyTorch/Ultralytics dependency at runtime).
+    Automatically infers `imgsz` from the ONNX model input tensor shape when `imgsz=None`.
     """
 
     CLASS_NAMES = {0: "smoke", 1: "fire"}
 
-    def __init__(self, onnx_path: Path, imgsz: int = 256, conf: float = 0.10, nms_iou: float = 0.70):
+    def __init__(self, onnx_path: Path, imgsz: int | None = None, conf: float = 0.14, nms_iou: float = 0.50):
         import onnxruntime as ort
 
         self.onnx_path = Path(onnx_path)
-        self.imgsz = imgsz
         self.conf = conf
         self.nms_iou = nms_iou
         self.session = ort.InferenceSession(str(self.onnx_path), providers=["CPUExecutionProvider"])
-        self.input_name = self.session.get_inputs()[0].name
+        inp = self.session.get_inputs()[0]
+        self.input_name = inp.name
         self.output_name = self.session.get_outputs()[0].name
+        if imgsz is None:
+            shape = inp.shape
+            if len(shape) >= 4 and isinstance(shape[2], int) and shape[2] > 0:
+                self.imgsz = int(shape[2])
+            else:
+                self.imgsz = 640
+        else:
+            self.imgsz = int(imgsz)
 
     def _letterbox(self, img_rgb: np.ndarray) -> tuple[np.ndarray, float, float, float]:
         h, w = img_rgb.shape[:2]

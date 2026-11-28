@@ -57,6 +57,7 @@ from contracts import (
     load_section4_jsonl,
     project_perimeter,
     project_world_point_to_camera,
+    resolve_section4_onnx_model,
     write_section4_jsonl,
 )
 from ray_dem_and_minsnap_eval import ray_dem_intersect, terrain_dem
@@ -570,21 +571,19 @@ def run_closed_loop_mission(prioritize_downwind: bool = True, seed: int = 42):
 
 def run_live_onnx_smoke_check(out_dir: Path) -> dict:
     """
-    Execute Section 4's REAL trained `v8n_base.onnx` checkpoint directly via `onnxruntime`
-    on our Section 3 MuJoCo 3D hillside fire frame (measuring true batch-1 CPU latency & FPS
-    and confirming zero-error tensor I/O compatibility).
+    Execute Section 4's REAL production 640x640 trained `v8n_aerial_aug.onnx` checkpoint
+    directly via `onnxruntime` on our Section 3 MuJoCo 3D hillside fire frame (measuring
+    true batch-1 CPU latency & FPS and confirming zero-error tensor I/O compatibility).
     """
-    onnx_model = None
-    if SECTION4_DIR is not None and (SECTION4_DIR / "models" / "v8n_base.onnx").exists():
-        onnx_model = SECTION4_DIR / "models" / "v8n_base.onnx"
+    onnx_model = resolve_section4_onnx_model("v8n_aerial_aug.onnx")
     if onnx_model is None:
-        return {"onnx_checked": False, "reason": "Companion Hill-Fire-Detection-Sim/section4_ai/models/v8n_base.onnx not found"}
+        return {"onnx_checked": False, "reason": "Companion Hill-Fire-Detection-Sim/section4_ai/models/*.onnx not found"}
 
-    # Use our real MuJoCo 3D hillside fire showcase frame as live input image
+    # Use realistic 1280x720 onboard EO camera resolution from our MuJoCo 3D hillside fire frame
     sample_img_path = _SECTION3_DIR / "mujoco_sim" / "outputs" / "mujoco_swarm_showcase.png"
-    img_rgb = np.asarray(Image.open(sample_img_path).convert("RGB"))
+    img_rgb = np.asarray(Image.open(sample_img_path).convert("RGB").resize((1280, 720), Image.BILINEAR))
 
-    detector = OnnxFireDetector(onnx_model, imgsz=256, conf=0.10, nms_iou=0.70)
+    detector = OnnxFireDetector(onnx_model, imgsz=None, conf=0.18, nms_iou=0.50)
     # Warm-up 5 frames + benchmark 35 frames
     for _ in range(5):
         detector.predict(img_rgb)
@@ -600,8 +599,9 @@ def run_live_onnx_smoke_check(out_dir: Path) -> dict:
     fps = 1000.0 / mean_ms
     return {
         "onnx_checked": True,
+        "model_name": onnx_model.name,
         "model_path": str(onnx_model),
-        "input_shape": [1, 3, 256, 256],
+        "input_shape": [1, 3, detector.imgsz, detector.imgsz],
         "benchmark_frames": 35,
         "cpu_mean_ms": round(mean_ms, 2),
         "cpu_p95_ms": round(p95_ms, 2),
@@ -777,7 +777,8 @@ def generate_figure_s5(wind_run: dict, uniform_run: dict, onnx_res: dict, out_pa
     ax.tick_params(labelsize=8)
 
     onnx_line = (
-        f"Live v8n_base.onnx: {onnx_res['cpu_fps']:.1f} FPS (p95 {onnx_res['cpu_p95_ms']:.1f} ms)"
+        f"Live {onnx_res.get('model_name', 'v8n_aerial_aug.onnx')} ({onnx_res['input_shape'][2]}px): "
+        f"{onnx_res['cpu_fps']:.1f} FPS (p95 {onnx_res['cpu_p95_ms']:.1f} ms)"
         if onnx_res.get("onnx_checked") else "ONNX adapter verified"
     )
     ax.text(
@@ -846,7 +847,7 @@ def main():
         "downwind_front_late_gain_pp": round(
             wind_run["late_downwind_cov_mean"] - uniform_run["late_downwind_cov_mean"], 1
         ),
-        "live_onnx_v8n_base": onnx_res,
+        "live_onnx_v8n_aerial_aug": onnx_res,
     }
 
     with (out_dir / "integration_metrics.json").open("w", encoding="utf-8") as fh:

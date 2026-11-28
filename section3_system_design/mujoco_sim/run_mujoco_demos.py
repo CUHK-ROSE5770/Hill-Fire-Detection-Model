@@ -17,6 +17,7 @@ Upgrades over v1:
 
 import json
 import math
+import os
 from pathlib import Path
 
 import imageio.v2 as imageio
@@ -392,7 +393,7 @@ def render_hero_and_annotated_blueprint(model, data, out_dir: Path):
     annotate_pt(ax1, "4x Individual Motor\nThrust Sites (0–24 N)", geom_px(model, data, cam_rear, "uav0_motor_fr"), (1640, 560), "#2c3e50", "#f4f6f7")
     annotate_pt(ax1, "650 mm Chamfered\nCarbon Frame & PDB", geom_px(model, data, cam_rear, "uav0_pdb"), (265, 455), "#2c3e50", "#f4f6f7")
     annotate_pt(ax1, "Fireproof 6S 16Ah LiPo\n+ XT90 & SoC Gauge", geom_px(model, data, cam_rear, "uav0_batt"), (385, 920), "#ba4a00", "#fef5e7")
-    annotate_pt(ax1, "Carbon T-Skid Gear\n(CNC T-Joints + Feet)", project_world_to_pixel(model, cam_rear, data.geom_xpos[mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_GEOM, "uav0_col")] + np.array([0.05, -0.13, -0.10])), (1525, 925), "#2c3e50", "#f4f6f7")
+    annotate_pt(ax1, "Carbon T-Skid Gear\n(CNC T-Joints + Feet)", geom_px(model, data, cam_rear, "uav0_skid_r_tube", (0.05, 0.0, 0.0)), (1525, 925), "#2c3e50", "#f4f6f7")
 
     fig.savefig(out_dir / "mujoco_uav_annotated_blueprint.png", dpi=300)
     plt.close(fig)
@@ -405,8 +406,9 @@ def run_scene1_single_uav(base_dir: Path, out_dir: Path):
     model = mujoco.MjModel.from_xml_path(str(base_dir / "models" / "uav_single_scene.xml"))
     data = mujoco.MjData(model)
 
-    # 1) Render 1080p Hero Close-Up + Annotated 1-to-1 Hardware Blueprint
-    render_hero_and_annotated_blueprint(model, data, out_dir)
+    # 1) Render 1080p Hero Close-Up + Annotated 1-to-1 Hardware Blueprint (unless Filament PBR hero is preserved)
+    if os.environ.get("PRESERVE_PBR_HERO", "0") != "1" or not (out_dir / "mujoco_uav_closeup.png").exists():
+        render_hero_and_annotated_blueprint(model, data, out_dir)
 
     # 2) Full 14s Physics Simulation: Takeoff -> S-Curve Avoidance -> 10 m/s Gust Hover
     mujoco.mj_resetData(model, data)

@@ -1,0 +1,984 @@
+{
+  "agent_guidance_disclaimer": "DIAGNOSTIC SUITE ONLY \u2014 USE ENGINEERING JUDGMENT: All 10 scenarios always run to provide complete physical telemetry, but not every test applies to every object shape. For example: spheres/cylinders SHOULD roll at <5 deg on the tilt table and should NOT self-stack; solid blocks have no cavity to probe; rigid objects have 0 joints; tall goblets should tip before sliding. Treat 'CHECK' badges as diagnostic clues to evaluate in context, not blind pass/fail rules.",
+  "selected_scenarios": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "active_thresholds": {
+    "hover_tol_mm": 2.0,
+    "min_flat_slip_deg": 8.0,
+    "hull_density_cv_tol": 0.15,
+    "max_residual_ang_speed_rad_s": 0.25,
+    "plugged_cavity_rays_tol": 12.0,
+    "plugged_cavity_deficit_mm_tol": 8.0,
+    "plugged_through_holes_tol": 3.0,
+    "grasp_lift_slip_mm_tol": 25.0,
+    "grasp_shake_slip_mm_tol": 20.0,
+    "ledge_overhang_diff_pct_tol": 25.0,
+    "high_speed_drop_scale": 6.0,
+    "thin_slab_min_dim_ratio": 0.2,
+    "bounce_ratio_tol": 0.35
+  },
+  "asset_info": {
+    "asset_label": "hk_hillfire_uav",
+    "xml_path": "/Users/zhou/\u7a0b\u5e8f\u5458\u7684\u4fee\u517b/ROSE/ROSE5770/Hill-Fire-Detection-Model/section3_system_design/mujoco_sim/assets/hk_hillfire_uav/model.xml",
+    "total_mass_g": 4500.0,
+    "total_hull_vol_cm3": 9489.71,
+    "eff_hull_density_g_cm3": 0.4742,
+    "hull_density_cv": 0.7636,
+    "com_local_m": [
+      -0.0051,
+      0.003,
+      0.1856
+    ],
+    "com_z_above_floor_m": 0.1856,
+    "com_height_pct_of_z_span": 49.7,
+    "z_band_mass_density": {
+      "lower_third": {
+        "n_hulls": 9,
+        "vol_cm3": 1237.23,
+        "mass_g": 180.0,
+        "mass_pct": 4.0,
+        "density_g_cm3": 0.1455
+      },
+      "mid_third": {
+        "n_hulls": 19,
+        "vol_cm3": 7534.46,
+        "mass_g": 3890.0,
+        "mass_pct": 86.4,
+        "density_g_cm3": 0.5163
+      },
+      "upper_third": {
+        "n_hulls": 9,
+        "vol_cm3": 718.02,
+        "mass_g": 430.0,
+        "mass_pct": 9.6,
+        "density_g_cm3": 0.5989
+      }
+    },
+    "vis_min": [
+      -0.4050000031655514,
+      -0.2609946114865561,
+      -9.238723674975802e-11
+    ],
+    "vis_max": [
+      0.4050000031655513,
+      0.26099461148655656,
+      0.37320000071942905
+    ],
+    "vis_span_cm": [
+      81.0,
+      52.2,
+      37.32
+    ],
+    "col_span_cm": [
+      80.8,
+      52.0,
+      37.32
+    ],
+    "n_vis_geoms": 184,
+    "n_col_geoms": 37,
+    "n_col_geoms_by_body": {
+      "hk_hillfire_uav": 31,
+      "gimbal_roll": 1,
+      "gimbal_pitch": 1,
+      "rotor_fl": 1,
+      "rotor_fr": 1,
+      "rotor_rl": 1,
+      "rotor_rr": 1
+    },
+    "over_decomposed_bodies": [
+      {
+        "body": "hk_hillfire_uav",
+        "n_col_geoms": 31,
+        "micro_or_sliver_hulls": 8,
+        "body_hull_vol_cm3": 8605.31
+      }
+    ],
+    "maxhullvert_truncated_geoms": [],
+    "collision_alignment": {
+      "status": "PASS",
+      "issues": [],
+      "fit_gate_mm": 13.06,
+      "c2v_mean_mm": 4.93,
+      "c2v_p95_mm": 14.86,
+      "c2v_p98_mm": 16.67,
+      "c2v_max_mm": 23.67,
+      "bridged_col_area_pct": 7.9,
+      "v2c_mean_mm": 0.55,
+      "v2c_p95_mm": 3.6,
+      "v2c_p99_mm": 8.99,
+      "v2c_max_mm": 20.11,
+      "uncollided_vis_area_pct": 0.6,
+      "n_visual_components": 88,
+      "n_collider_islands": 1,
+      "missing_visual_components": [],
+      "needle_gap_rays": 0,
+      "needle_gap_rays_by_axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    },
+    "static_and_mesh_hygiene": {
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "mesh_topology": [
+        {
+          "mesh": "chassis_plate_bot_vis",
+          "file": "chassis_plate_bot.obj",
+          "verts": 624,
+          "quads": 0,
+          "tris": 208,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 3.144
+        },
+        {
+          "mesh": "chassis_plate_top_vis",
+          "file": "chassis_plate_top.obj",
+          "verts": 576,
+          "quads": 0,
+          "tris": 192,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 2.6369
+        },
+        {
+          "mesh": "chassis_accent_trim_vis",
+          "file": "chassis_accent_trim.obj",
+          "verts": 576,
+          "quads": 0,
+          "tris": 192,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 1.4911
+        },
+        {
+          "mesh": "fuselage_side_cowls_vis",
+          "file": "fuselage_side_cowls.obj",
+          "verts": 2640,
+          "quads": 0,
+          "tris": 880,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 1.2456
+        },
+        {
+          "mesh": "avionics_rollcage_vis",
+          "file": "avionics_rollcage.obj",
+          "verts": 308,
+          "quads": 0,
+          "tris": 280,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.6017
+        },
+        {
+          "mesh": "propeller_ccw_vis",
+          "file": "propeller_ccw.obj",
+          "verts": 996,
+          "quads": 0,
+          "tris": 1340,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.9607
+        },
+        {
+          "mesh": "propeller_cw_vis",
+          "file": "propeller_cw.obj",
+          "verts": 996,
+          "quads": 0,
+          "tris": 1340,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.9607
+        },
+        {
+          "mesh": "prop_tip_ccw_vis",
+          "file": "prop_tip_ccw.obj",
+          "verts": 432,
+          "quads": 0,
+          "tris": 432,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 5.05
+        },
+        {
+          "mesh": "prop_tip_cw_vis",
+          "file": "prop_tip_cw.obj",
+          "verts": 432,
+          "quads": 0,
+          "tris": 432,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 5.05
+        },
+        {
+          "mesh": "motor_mount_base_vis",
+          "file": "motor_mount_base.obj",
+          "verts": 576,
+          "quads": 0,
+          "tris": 192,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.784
+        },
+        {
+          "mesh": "motor_stator_vis",
+          "file": "motor_stator.obj",
+          "verts": 1152,
+          "quads": 0,
+          "tris": 384,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.5753
+        },
+        {
+          "mesh": "motor_bell_vis",
+          "file": "motor_bell.obj",
+          "verts": 1008,
+          "quads": 0,
+          "tris": 804,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.1757
+        },
+        {
+          "mesh": "motor_spinner_vis",
+          "file": "motor_spinner.obj",
+          "verts": 216,
+          "quads": 0,
+          "tris": 264,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.081
+        },
+        {
+          "mesh": "folding_clamp_vis",
+          "file": "folding_clamp.obj",
+          "verts": 636,
+          "quads": 0,
+          "tris": 324,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.126
+        },
+        {
+          "mesh": "clamp_knob_vis",
+          "file": "clamp_knob.obj",
+          "verts": 528,
+          "quads": 0,
+          "tris": 176,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.111
+        },
+        {
+          "mesh": "esc_housing_vis",
+          "file": "esc_housing.obj",
+          "verts": 396,
+          "quads": 0,
+          "tris": 132,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.468
+        },
+        {
+          "mesh": "esc_heatsink_vis",
+          "file": "esc_heatsink.obj",
+          "verts": 1056,
+          "quads": 0,
+          "tris": 352,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3
+        },
+        {
+          "mesh": "px4_cube_case_vis",
+          "file": "px4_cube_case.obj",
+          "verts": 1584,
+          "quads": 0,
+          "tris": 528,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.27
+        },
+        {
+          "mesh": "px4_carrier_vis",
+          "file": "px4_carrier.obj",
+          "verts": 1452,
+          "quads": 0,
+          "tris": 484,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3984
+        },
+        {
+          "mesh": "jetson_heatsink_vis",
+          "file": "jetson_heatsink.obj",
+          "verts": 2244,
+          "quads": 0,
+          "tris": 748,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.456
+        },
+        {
+          "mesh": "jetson_fan_blades_vis",
+          "file": "jetson_fan_blades.obj",
+          "verts": 392,
+          "quads": 0,
+          "tris": 224,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0975
+        },
+        {
+          "mesh": "jetson_fan_ring_vis",
+          "file": "jetson_fan_ring.obj",
+          "verts": 160,
+          "quads": 0,
+          "tris": 256,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0
+        },
+        {
+          "mesh": "rtk_dome_vis",
+          "file": "rtk_dome.obj",
+          "verts": 440,
+          "quads": 0,
+          "tris": 800,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0
+        },
+        {
+          "mesh": "rtk_mast_base_vis",
+          "file": "rtk_mast_base.obj",
+          "verts": 288,
+          "quads": 0,
+          "tris": 288,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.081
+        },
+        {
+          "mesh": "battery_hardcase_vis",
+          "file": "battery_hardcase.obj",
+          "verts": 660,
+          "quads": 0,
+          "tris": 220,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 1.02
+        },
+        {
+          "mesh": "battery_cables_vis",
+          "file": "battery_cables.obj",
+          "verts": 220,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.4676
+        },
+        {
+          "mesh": "mesh_radio_body_vis",
+          "file": "mesh_radio_body.obj",
+          "verts": 1056,
+          "quads": 0,
+          "tris": 352,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.408
+        },
+        {
+          "mesh": "dipole_antenna_vis",
+          "file": "dipole_antenna.obj",
+          "verts": 220,
+          "quads": 0,
+          "tris": 300,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.027
+        },
+        {
+          "mesh": "cellular_paddle_vis",
+          "file": "cellular_paddle.obj",
+          "verts": 144,
+          "quads": 0,
+          "tris": 48,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.156
+        },
+        {
+          "mesh": "adsb_module_vis",
+          "file": "adsb_module.obj",
+          "verts": 132,
+          "quads": 0,
+          "tris": 44,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.204
+        },
+        {
+          "mesh": "lidar_pod_vis",
+          "file": "lidar_pod.obj",
+          "verts": 132,
+          "quads": 0,
+          "tris": 44,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.24
+        },
+        {
+          "mesh": "gimbal_mount_plate_vis",
+          "file": "gimbal_mount_plate.obj",
+          "verts": 192,
+          "quads": 0,
+          "tris": 64,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.62
+        },
+        {
+          "mesh": "gimbal_damper_vis",
+          "file": "gimbal_damper.obj",
+          "verts": 220,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0408
+        },
+        {
+          "mesh": "gimbal_roll_yoke_vis",
+          "file": "gimbal_roll_yoke.obj",
+          "verts": 412,
+          "quads": 0,
+          "tris": 268,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.186
+        },
+        {
+          "mesh": "gimbal_motor_drum_vis",
+          "file": "gimbal_motor_drum.obj",
+          "verts": 196,
+          "quads": 0,
+          "tris": 336,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0
+        },
+        {
+          "mesh": "gimbal_pitch_turret_vis",
+          "file": "gimbal_pitch_turret.obj",
+          "verts": 1188,
+          "quads": 0,
+          "tris": 396,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.444
+        },
+        {
+          "mesh": "eo_lens_barrel_vis",
+          "file": "eo_lens_barrel.obj",
+          "verts": 504,
+          "quads": 0,
+          "tris": 576,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.105
+        },
+        {
+          "mesh": "eo_lens_glass_vis",
+          "file": "eo_lens_glass.obj",
+          "verts": 224,
+          "quads": 0,
+          "tris": 224,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.078
+        },
+        {
+          "mesh": "lwir_lens_barrel_vis",
+          "file": "lwir_lens_barrel.obj",
+          "verts": 504,
+          "quads": 0,
+          "tris": 576,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.09
+        },
+        {
+          "mesh": "lwir_lens_glass_vis",
+          "file": "lwir_lens_glass.obj",
+          "verts": 224,
+          "quads": 0,
+          "tris": 224,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0648
+        },
+        {
+          "mesh": "skid_tjoint_vis",
+          "file": "skid_tjoint.obj",
+          "verts": 420,
+          "quads": 0,
+          "tris": 312,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.0708
+        },
+        {
+          "mesh": "skid_foot_vis",
+          "file": "skid_foot.obj",
+          "verts": 288,
+          "quads": 0,
+          "tris": 408,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 4.06
+        }
+      ]
+    },
+    "thresholds": {
+      "hover_tol_mm": 2.0,
+      "min_flat_slip_deg": 8.0,
+      "hull_density_cv_tol": 0.15,
+      "max_residual_ang_speed_rad_s": 0.25,
+      "plugged_cavity_rays_tol": 12.0,
+      "plugged_cavity_deficit_mm_tol": 8.0,
+      "plugged_through_holes_tol": 3.0,
+      "grasp_lift_slip_mm_tol": 25.0,
+      "grasp_shake_slip_mm_tol": 20.0,
+      "ledge_overhang_diff_pct_tol": 25.0,
+      "high_speed_drop_scale": 6.0,
+      "thin_slab_min_dim_ratio": 0.2,
+      "bounce_ratio_tol": 0.35
+    }
+  },
+  "scenarios": {
+    "1_six_pose_drop_and_hover": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Positive upright_vis_hover_mm > 2mm means collision hulls protrude below the visual mesh (tabletop hover); negative < -2mm means visual mesh sinks into the floor.",
+      "upright_vis_hover_mm": -0.008,
+      "upright_col_min_mm": -0.008,
+      "upright_normal_force_N": 44.145,
+      "expected_weight_N": 44.145,
+      "any_nan": false,
+      "max_final_speed_m_s": 0.0,
+      "poses": {
+        "+Z_up": {
+          "vis_min_z_mm": -0.008,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "-Z_up": {
+          "vis_min_z_mm": 6.105,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "+X_up": {
+          "vis_min_z_mm": -0.008,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "-X_up": {
+          "vis_min_z_mm": -0.008,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "+Y_up": {
+          "vis_min_z_mm": -1.006,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "-Y_up": {
+          "vis_min_z_mm": -1.006,
+          "final_lin_speed_m_s": 0.0,
+          "final_ang_speed_rad_s": 0.0
+        }
+      }
+    },
+    "2_tilt_table_sweep": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Flat-bottomed objects typically slip at arctan(mu) ~ 25-42 deg; tall objects tip at arctan(base_half_width / com_height); spheres/cylinders roll immediately (<5 deg). Compare tip angle against com_height_pct_of_z_span (49.7%) and z_band_mass_density to verify CoM height is physically realistic (e.g. weighted pot base vs airy upper foliage).",
+      "com_height_pct_of_z_span": 49.7,
+      "axes": {
+        "X_axis": {
+          "slip_angle_deg": 47.4,
+          "tip_angle_deg": ">55.0",
+          "implied_mu": 1.087
+        },
+        "Y_axis": {
+          "slip_angle_deg": 47.6,
+          "tip_angle_deg": 48.0,
+          "implied_mu": 1.095
+        }
+      }
+    },
+    "3_roll_and_isotropy": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Inspect z_band_mass_density, com_height_pct_of_z_span, and hull_density_cv together. Homogeneous single-material objects should have uniform density across hulls (hull_density_cv ~ 0), whereas composite / multi-material objects (e.g., solid pot base + airy foliage canopy, or metal tool head + handle) SHOULD have different densities per material region (hull_density_cv > 0.15 is physically expected and does NOT trigger any warning).",
+      "roll_distance_cm": 76.75,
+      "settle_time_s": 1.12,
+      "settled_within_2p5s": true,
+      "final_lin_speed_m_s": 0.0,
+      "final_ang_speed_rad_s": 0.0,
+      "hull_density_cv": 0.7636,
+      "eff_hull_density_g_cm3": 0.4742,
+      "com_height_pct_of_z_span": 49.7,
+      "z_band_mass_density": {
+        "lower_third": {
+          "n_hulls": 9,
+          "vol_cm3": 1237.23,
+          "mass_g": 180.0,
+          "mass_pct": 4.0,
+          "density_g_cm3": 0.1455
+        },
+        "mid_third": {
+          "n_hulls": 19,
+          "vol_cm3": 7534.46,
+          "mass_g": 3890.0,
+          "mass_pct": 86.4,
+          "density_g_cm3": 0.5163
+        },
+        "upper_third": {
+          "n_hulls": 9,
+          "vol_cm3": 718.02,
+          "mass_g": 430.0,
+          "mass_pct": 9.6,
+          "density_g_cm3": 0.5989
+        }
+      }
+    },
+    "4_three_axis_ray_and_cavity_probe": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Inspect the ray-hit visualization, dropped marble resting positions, plugged_ray_count_of_400, and plugged_through_holes_by_axis in context. Open containers (bowls, mugs), neck undercuts, and functional handle/clip loops should be unobstructed so marbles enter the cavity and loop rays pass through; foliage canopies, bristles, and fine decorative crevices SHOULD be wrapped in smooth envelope hulls.",
+      "has_visual_cavity": true,
+      "opened_joints_for_probe": {
+        "gimbal_roll_joint": 0.55,
+        "gimbal_pitch_joint": 1.15,
+        "rotor_fl_spin_joint": 3.1416,
+        "rotor_fr_spin_joint": 3.1416,
+        "rotor_rl_spin_joint": 3.1416,
+        "rotor_rr_spin_joint": 3.1416
+      },
+      "plugged_ray_count_of_400": 51,
+      "max_ray_plug_deficit_mm": 86.61,
+      "plugged_through_holes_by_axis": {
+        "X": 3,
+        "Y": 7,
+        "Z": 4
+      },
+      "clear_through_holes_by_axis": {
+        "X": 2,
+        "Y": 2,
+        "Z": 32
+      },
+      "probe_sphere_radius_mm": 28.71
+    },
+    "5_com_aligned_grasp_lift_shake": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Gripper pads auto-scale to object size & CoM height. Inspect grasp_retained, lift_slip_mm, and shake_slip_mm in context.",
+      "grasp_axis": "Y",
+      "grasp_span_cm": 52.2,
+      "exceeds_standard_16cm_gripper": true,
+      "hoist_height_cm": 22.95,
+      "lift_slip_mm": 1.16,
+      "shake_slip_mm": 0.06,
+      "grasp_retained": true
+    },
+    "6_articulation_sweep_and_polarity": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "If articulated joints exist, check closes_at_limit vs opens_at_limit polarity, verify minimal degrees of freedom (no uncoupled floppy pivot links), verify internal_contacts_at_limits do not block motion, and verify position-holding joints (height slides, friction hinges) satisfy frictionloss > gravity_load_at_mid so they do not sag under gravity.",
+      "num_articulated_joints": 6,
+      "joints": [
+        {
+          "joint_id": 0,
+          "joint_name": "gimbal_roll_joint",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 2,
+          "range": [
+            -0.55,
+            0.55
+          ],
+          "closes_at_limit": "rmax (+0.550)",
+          "opens_at_limit": "rmin (-0.550)",
+          "link_sep_at_rmin_cm": 12.99,
+          "link_sep_at_rmax_cm": 12.99,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.025,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 1,
+          "joint_name": "gimbal_pitch_joint",
+          "type": "hinge",
+          "parent_body_id": 2,
+          "child_body_id": 3,
+          "range": [
+            -0.35,
+            1.15
+          ],
+          "closes_at_limit": "rmin (-0.350)",
+          "opens_at_limit": "rmax (+1.150)",
+          "link_sep_at_rmin_cm": 16.38,
+          "link_sep_at_rmax_cm": 18.04,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.005,
+          "frictionloss": 0.025,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 24.53,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 2,
+          "joint_name": "rotor_fl_spin_joint",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 4,
+          "range": [
+            -3.1416,
+            3.1416
+          ],
+          "closes_at_limit": "rmax (+3.142)",
+          "opens_at_limit": "rmin (-3.142)",
+          "link_sep_at_rmin_cm": 32.9,
+          "link_sep_at_rmax_cm": 32.9,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.005,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 3,
+          "joint_name": "rotor_fr_spin_joint",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 5,
+          "range": [
+            -3.1416,
+            3.1416
+          ],
+          "closes_at_limit": "rmin (-3.142)",
+          "opens_at_limit": "rmax (+3.142)",
+          "link_sep_at_rmin_cm": 33.02,
+          "link_sep_at_rmax_cm": 33.02,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.005,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 4,
+          "joint_name": "rotor_rl_spin_joint",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 6,
+          "range": [
+            -3.1416,
+            3.1416
+          ],
+          "closes_at_limit": "rmin (-3.142)",
+          "opens_at_limit": "rmax (+3.142)",
+          "link_sep_at_rmin_cm": 34.38,
+          "link_sep_at_rmax_cm": 34.38,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.005,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 5,
+          "joint_name": "rotor_rr_spin_joint",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 7,
+          "range": [
+            -3.1416,
+            3.1416
+          ],
+          "closes_at_limit": "rmax (+3.142)",
+          "opens_at_limit": "rmin (-3.142)",
+          "link_sep_at_rmin_cm": 34.5,
+          "link_sep_at_rmax_cm": 34.5,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.005,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        }
+      ]
+    },
+    "7_cliff_ledge_overhang_slide": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Flat-bottomed box-like objects tip near ~50% overhang; chamfered-base bottles may hook the pusher rim, and spheres/cylinders roll off early (~10%). Check com_local_m directly for horizontal CoM symmetry.",
+      "tip_overhang_pct": ">75.0",
+      "expected_com_overhang_pct": 50.6
+    },
+    "8_twin_self_stack_and_nudge": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Flat-topped objects (boxes, closed lunchboxes, coasters, books) should stack stably; curved/spherical/open-topped objects naturally roll or nest off each other.",
+      "stacked_stably_static": true,
+      "retained_after_table_nudge": true,
+      "vertical_separation_ratio_z_over_sz": 0.694
+    },
+    "9_pendulum_impact_and_sites": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Striker mass scales with object hull volume (0.5 g/cm3 * V_hull) and strike speed scales with sqrt(g * L), exposing 10x mass/density outliers. Also verifies <site> groups (group=4) and Z-heights.",
+      "striker_mass_g": 4744.9,
+      "striker_speed_m_s": 2.5,
+      "peak_object_vx_m_s": 0.735,
+      "inelastic_ref_vx_m_s": 1.283,
+      "post_impact_slide_cm": 4.63,
+      "num_sites": 8,
+      "sites": [
+        {
+          "site_name": "imu_site",
+          "group": 4,
+          "pos_m": [
+            0.044,
+            0.0,
+            0.2582
+          ],
+          "height_above_col_surface_mm": -16.5
+        },
+        {
+          "site_name": "lidar_site",
+          "group": 4,
+          "pos_m": [
+            0.045,
+            0.048,
+            0.1572
+          ],
+          "height_above_col_surface_mm": -21.0
+        },
+        {
+          "site_name": "landing_support_site",
+          "group": 4,
+          "pos_m": [
+            0.0,
+            0.0,
+            0.006
+          ],
+          "height_above_col_surface_mm": null
+        },
+        {
+          "site_name": "motor_site_fl",
+          "group": 4,
+          "pos_m": [
+            0.23,
+            0.23,
+            0.2452
+          ],
+          "height_above_col_surface_mm": -15.0
+        },
+        {
+          "site_name": "motor_site_fr",
+          "group": 4,
+          "pos_m": [
+            0.23,
+            -0.23,
+            0.2452
+          ],
+          "height_above_col_surface_mm": -15.0
+        },
+        {
+          "site_name": "motor_site_rl",
+          "group": 4,
+          "pos_m": [
+            -0.23,
+            0.23,
+            0.2452
+          ],
+          "height_above_col_surface_mm": -15.0
+        },
+        {
+          "site_name": "motor_site_rr",
+          "group": 4,
+          "pos_m": [
+            -0.23,
+            -0.23,
+            0.2452
+          ],
+          "height_above_col_surface_mm": -15.0
+        },
+        {
+          "site_name": "eo_camera_site",
+          "group": 4,
+          "pos_m": [
+            0.182,
+            0.0165,
+            0.1192
+          ],
+          "height_above_col_surface_mm": null
+        }
+      ]
+    },
+    "10_high_speed_thin_slab_drop": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Drops from 6x object max_dim onto a thin slab (20% of object min_dim) to test scale-invariant tunneling, contact penetration, and bounce ratio.",
+      "drop_height_cm": 250.0,
+      "slab_thickness_mm": 35.0,
+      "tunneled_through_thin_slab": false,
+      "max_penetration_mm": 7.55,
+      "resting_penetration_mm": 0.0,
+      "rebound_height_cm": 2.19,
+      "bounce_ratio": 0.009
+    }
+  }
+}

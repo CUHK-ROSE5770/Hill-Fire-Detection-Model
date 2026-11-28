@@ -292,9 +292,9 @@ def build_docx():
         ("0.02 kg", {"bold": True}),
         " rotors—satisfying Hong Kong CAD Category A2 limits (250 g–7 kg). As itemized in ",
         ("Table 3.1", {"bold": True}),
-        " and mirrored module-by-module in our custom MuJoCo 3D hardware blueprint (",
+        " and mirrored module-by-module in our audited SimReady Filament PBR MuJoCo 3D hardware blueprint (",
         ("Figure 3.2", {"bold": True}),
-        "), a vibration-damped ",
+        ", 42 watertight CAD .obj meshes, 4-channel PBR maps, and 37 multi-part group=\"3\" colliders), a vibration-damped ",
         ("Pixhawk/PX4 Cube", {"bold": True}),
         " handles deterministic control while a finned ",
         ("NVIDIA Jetson Orin Nano", {"bold": True}),
@@ -353,7 +353,7 @@ def build_docx():
     add_figure_block(
         doc,
         base / "mujoco_sim" / "outputs" / "mujoco_uav_annotated_blueprint.png",
-        [("Figure 3.2. ", {"bold": True}), "Self-created 1-to-1 MuJoCo 3D hardware blueprint of the 4.50 kg / 650 mm carbon X4 UAV, illustrating exact module-by-module correspondence with Table 3.1 across front-3/4 and rear-3/4 views."],
+        [("Figure 3.2. ", {"bold": True}), "Self-created Filament PBR (mjrf) 1-to-1 MuJoCo hardware blueprint of the audited SimReady 4.50 kg / 650 mm carbon X4 UAV, showing exact module-by-module correspondence with Table 3.1 across front-3/4 and rear-3/4 studio views."],
         width_in=6.35
     )
 
@@ -489,8 +489,10 @@ def build_docx():
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
 
     add_rich_paragraph(doc, [
-        ("3. MuJoCo 6-DOF Rigid-Body Physics (mujoco_sim/, Todorov et al., 2012, Figure 3.6): ", {"bold": True}),
-        "At 200 Hz RK4 using 42 custom CAD .obj component meshes, four individual motor actuators, and active gimbals, single-UAV tests verified S-curve avoidance (",
+        ("3. SimReady MuJoCo 6-DOF Rigid-Body Physics (mujoco_sim/, Todorov et al., 2012, Figure 3.6): ", {"bold": True}),
+        "The standalone SimReady UAV asset passed all 7 static/PBR/mesh hygiene checks (",
+        ("0 warnings", {"bold": True}), ", ", ("0", {"bold": True}), " collider ray gaps, ",
+        ("-0.01 mm", {"bold": True}), " resting hover) and 10 physical drop, articulation, and thin-slab impact scenarios. At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (",
         ("0.322 m", {"bold": True}), " RMSE) and 10 m/s gust rejection (",
         ("0.193 m", {"bold": True}), " drift, ", ("14.89°", {"bold": True}),
         " peak tilt), while the 4-UAV 3D <hfield> swarm confirmed collision-free tracking and RTH self-healing (",
@@ -499,9 +501,9 @@ def build_docx():
 
     add_rich_paragraph(doc, [
         ("4. Section 4 ↔ Section 3 Closed-Loop Integration (integration/, Figure 3.7): ", {"bold": True}),
-        "Directly binding Section 4's ConfirmationGate, wind_forecast.project_perimeter, and trained YOLOv8n ONNX model (v8n_base.onnx, ",
-        ("50.8 FPS", {"bold": True}), ", ", ("21.6 ms", {"bold": True}),
-        " p95 CPU latency) to Section 3's Ray–DEM localizer and APF planner eliminated ",
+        "Directly binding Section 4's ConfirmationGate, wind_forecast.project_perimeter, and upgraded 640×640 YOLOv8n ONNX detector (v8n_aerial_aug.onnx, ",
+        ("48.5 FPS", {"bold": True}), ", ", ("24.4 ms", {"bold": True}),
+        " p95 CPU latency on 720p EO input) to Section 3's Ray–DEM localizer and APF planner eliminated ",
         ("100%", {"bold": True}), " of false swarm dispatches across three Hong Kong confusers (",
         ("0/3", {"bold": True}), " vs. ", ("3/3", {"bold": True}),
         " RGB-only), geolocated confirmed ignition to ", ("0.39 m", {"bold": True}),
@@ -561,15 +563,15 @@ def build_docx():
             ],
             [
                 "MuJoCo 6-DOF Physics (mujoco_sim/)",
-                "10 m/s gust + 4-UAV <hfield>",
-                [("0.193 m drift; 0 coll.", {"bold": True})],
+                "SimReady 7+10 audit + <hfield>",
+                [("PASS; 0.193 m; 0 coll.", {"bold": True})],
                 ["S-curve ", ("0.322 m", {"bold": True}), "; sep ", ("42.5 m", {"bold": True}), " eq.; LiDAR ", ("0.04 m", {"bold": True})]
             ],
             [
                 "Section 4 ↔ 3 Integration (integration/)",
                 "3/3 RGB false; 84.6% front",
                 [("0/3 false; 89.7% front", {"bold": True})],
-                [("+5.2 pp", {"bold": True}), " downwind; ", ("0.39 m", {"bold": True}), " alert; ", ("50.8 FPS", {"bold": True}), " ONNX"]
+                [("+5.2 pp", {"bold": True}), " downwind; ", ("0.39 m", {"bold": True}), " alert; ", ("48.5 FPS", {"bold": True}), " (640px)"]
             ],
         ],
         col_widths_cm=[5.2, 3.6, 3.6, 4.2],
@@ -593,7 +595,7 @@ def build_docx():
     add_figure_block(
         doc,
         base / "integration" / "outputs" / "figure_s5_end_to_end_integration.png",
-        [("Figure 3.7. ", {"bold": True}), "Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 ConfirmationGate thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live v8n_base.onnx edge latency scorecard. Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 3D FOV-cone (figure_s4_3d_hillside_swarm.png), and HD MP4 demos are included in the repository for oral presentation."],
+        [("Figure 3.7. ", {"bold": True}), "Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 ConfirmationGate thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live 640×640 v8n_aerial_aug.onnx edge latency scorecard. Companion Filament PBR 360° turntable, 6-view audit sheet, Monte Carlo (figure_s1_monte_carlo_ablation.png), and HD FPV/hybrid MP4 demos are included in the repository for oral presentation."],
         width_in=6.2
     )
 

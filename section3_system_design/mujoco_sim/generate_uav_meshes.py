@@ -267,25 +267,31 @@ class ObjMeshBuilder:
                         self.add_flat_tri(px, pz, py)
 
     def add_lathe(self, profile_rz: list[tuple[float, float]], n_seg: int = 36,
-                  axis: str = "z", offset=(0.0, 0.0, 0.0), smooth: bool = True):
+                  axis: str = "z", offset=(0.0, 0.0, 0.0), smooth: bool = True,
+                  cap_bottom: bool = True, cap_top: bool = True):
         """
         Revolve a (radius, z) profile around `axis` ('z', 'x', or 'y').
         Profile should be ordered from bottom (smaller z) to top (larger z) for outward normals.
+        Automatically caps open ends when radius > 0.0005 m to preserve closed 2-manifold topology.
         """
         prof = np.asarray(profile_rz, dtype=float)
         n_p = len(prof)
         ang = np.linspace(0.0, 2.0 * math.pi, n_seg, endpoint=False)
         grid = np.zeros((n_p, n_seg, 3), dtype=float)
         ox, oy, oz = offset
+
+        def axis_pt(r_val: float, z_val: float, th_val: float):
+            c, s = math.cos(th_val), math.sin(th_val)
+            if axis == "z":
+                return (ox + r_val * c, oy + r_val * s, oz + z_val)
+            elif axis == "x":
+                return (ox + z_val, oy + r_val * c, oz + r_val * s)
+            else:
+                return (ox + r_val * s, oy + z_val, oz + r_val * c)
+
         for ip, (r, z) in enumerate(prof):
             for ia, th in enumerate(ang):
-                c, s = math.cos(th), math.sin(th)
-                if axis == "z":
-                    grid[ip, ia] = (ox + r * c, oy + r * s, oz + z)
-                elif axis == "x":
-                    grid[ip, ia] = (ox + z, oy + r * c, oz + r * s)
-                else:
-                    grid[ip, ia] = (ox + r * s, oy + z, oz + r * c)
+                grid[ip, ia] = axis_pt(r, z, th)
 
         if smooth:
             # Flip=True makes (p_next_z - p_curr) x (p_next_th - p_curr) point outward!
@@ -295,6 +301,18 @@ class ObjMeshBuilder:
                 for ia in range(n_seg):
                     ia1 = (ia + 1) % n_seg
                     self.add_flat_quad(grid[ip, ia], grid[ip, ia1], grid[ip + 1, ia1], grid[ip + 1, ia])
+
+        # Cap bottom/top discs so lathe bodies remain watertight closed shells
+        if cap_bottom and prof[0, 0] > 0.0005:
+            c_bot = axis_pt(0.0, prof[0, 1], 0.0)
+            for ia in range(n_seg):
+                ia1 = (ia + 1) % n_seg
+                self.add_flat_tri(c_bot, grid[0, ia1], grid[0, ia])
+        if cap_top and prof[-1, 0] > 0.0005:
+            c_top = axis_pt(0.0, prof[-1, 1], 0.0)
+            for ia in range(n_seg):
+                ia1 = (ia + 1) % n_seg
+                self.add_flat_tri(c_top, grid[-1, ia], grid[-1, ia1])
 
     def add_swept_tube(self, centerline: np.ndarray, radius: float, n_ring: int = 16, cap_ends: bool = True):
         """Sweep a circular cross-section smoothly along a 3D centerline curve."""
@@ -348,12 +366,46 @@ class ObjMeshBuilder:
 
 
 # ---------------------------------------------------------------------------
-# High-Resolution Procedural Textures (Carbon Weave, Brushed Alu, PCB Traces)
+# High-Resolution Multi-Layer Procedural PBR Textures (sRGB Basecolor + Linear Normal/Roughness/Metallic)
 # ---------------------------------------------------------------------------
-def generate_highres_textures(assets_dir: Path):
-    assets_dir.mkdir(parents=True, exist_ok=True)
+def _height_to_normal_rgb(height: np.ndarray, strength: float = 3.0) -> np.ndarray:
+    """Convert a 2D periodic heightfield in [0, 1] to an OpenGL tangent-space normal map (uint8 RGB)."""
+    gx = 0.5 * (np.roll(height, -1, axis=1) - np.roll(height, 1, axis=1)) * strength
+    gy = 0.5 * (np.roll(height, -1, axis=0) - np.roll(height, 1, axis=0)) * strength
+    nx = -gx
+    ny = -gy
+    nz = np.ones_like(height, dtype=np.float32)
+    inv_len = 1.0 / np.sqrt(nx * nx + ny * ny + nz * nz + 1e-12)
+    nx *= inv_len
+    ny *= inv_len
+    nz *= inv_len
+    n_rgb = np.stack([
+        np.clip((0.5 * nx + 0.5) * 255.0, 0, 255),
+        np.clip((0.5 * ny + 0.5) * 255.0, 0, 255),
+        np.clip((0.5 * nz + 0.5) * 255.0, 0, 255),
+    ], axis=-1).astype(np.uint8)
+    return n_rgb
 
-    # 1. Crisp 512x512 2x2 Twill Carbon-Fiber Weave Texture
+
+def _save_scalar_map(arr_01: np.ndarray, out_path: Path):
+    """Save a linear [0, 1] PBR data map (roughness / metallic) as 8-bit 3-channel PNG for full MuJoCo compatibility."""
+    u8 = np.clip(np.round(arr_01 * 255.0), 0, 255).astype(np.uint8)
+    rgb = np.stack([u8, u8, u8], axis=-1)
+    Image.fromarray(rgb, mode="RGB").save(out_path)
+
+
+def generate_pbr_textures(tex_dir: Path):
+    """
+    Generate full SimReady multi-layer PBR texture sets (8-bit PNG):
+      - Carbon 2x2 twill weave:  carbon_basecolor (sRGB), carbon_normal (linear), carbon_roughness (linear)
+      - Brushed CNC aluminum:    alu_basecolor (sRGB), alu_normal (linear), alu_roughness (linear), alu_metallic (linear)
+      - Gold-trace avionics PCB: pcb_basecolor (sRGB), pcb_normal (linear), pcb_roughness (linear), pcb_metallic (linear)
+      - Anodized micro-beadblast: beadblast_normal (linear), beadblast_roughness (linear)
+      - Rugged matte polymer:    matte_polymer_normal (linear), matte_polymer_roughness (linear)
+    """
+    tex_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Crisp 512x512 2x2 Twill Carbon-Fiber Weave (Basecolor + Normal + Roughness)
     size = 512
     cell = 16
     yy, xx = np.mgrid[0:size, 0:size]
@@ -362,53 +414,119 @@ def generate_highres_textures(assets_dir: Path):
     phase = (gx + gy) % 4
     lx = (xx % cell) / float(cell)
     ly = (yy % cell) / float(cell)
-    # Fine filament micro-striations inside each tow
-    warp_sheen = 28.0 + 36.0 * (np.sin(math.pi * lx) ** 1.4) * (0.88 + 0.12 * np.sin(6.0 * math.pi * ly))
-    weft_sheen = 18.0 + 26.0 * (np.sin(math.pi * ly) ** 1.4) * (0.88 + 0.12 * np.sin(6.0 * math.pi * lx))
     is_warp = (phase == 0) | (phase == 1)
-    base = np.where(is_warp, warp_sheen, weft_sheen)
-    # Subtle dark boundary groove between fiber tows
+
+    warp_prof = (np.sin(math.pi * lx) ** 1.35) * (0.90 + 0.10 * np.sin(8.0 * math.pi * ly))
+    weft_prof = (np.sin(math.pi * ly) ** 1.35) * (0.90 + 0.10 * np.sin(8.0 * math.pi * lx))
+    weave_h = np.where(is_warp, 0.38 + 0.62 * warp_prof, 0.30 + 0.52 * weft_prof).astype(np.float32)
     edge_mask = (lx < 0.07) | (lx > 0.93) | (ly < 0.07) | (ly > 0.93)
-    base = np.where(edge_mask, base * 0.68, base)
+    weave_h = np.where(edge_mask, weave_h * 0.42, weave_h)
+
+    warp_sheen = 34.0 + 44.0 * warp_prof
+    weft_sheen = 22.0 + 30.0 * weft_prof
+    base = np.where(is_warp, warp_sheen, weft_sheen)
+    base = np.where(edge_mask, base * 0.65, base)
     carbon = np.stack([
         np.clip(base, 0, 255),
-        np.clip(base * 1.03 + 1.5, 0, 255),
-        np.clip(base * 1.09 + 3.5, 0, 255),
+        np.clip(base * 1.03 + 2.0, 0, 255),
+        np.clip(base * 1.09 + 4.5, 0, 255),
     ], axis=-1).astype(np.uint8)
-    Image.fromarray(carbon, mode="RGB").save(assets_dir / "carbon_weave.png")
+    Image.fromarray(carbon, mode="RGB").save(tex_dir / "carbon_basecolor.png")
+    Image.fromarray(_height_to_normal_rgb(weave_h, strength=4.2), mode="RGB").save(tex_dir / "carbon_normal.png")
+    # Clear-coat resin gloss on raised tows (~0.27), rougher epoxy valleys (~0.56)
+    carbon_rough = np.clip(0.56 - 0.29 * weave_h, 0.24, 0.62)
+    _save_scalar_map(carbon_rough, tex_dir / "carbon_roughness.png")
 
-    # 2. 256x256 Satin Bead-Blasted / Brushed CNC Titanium-Aluminum Texture (no blowout!)
+    # 2. 512x512 Brushed CNC Titanium-Aluminum (Basecolor + Normal + Roughness + Metallic)
     rng = np.random.default_rng(7)
-    s2 = 256
-    streaks = rng.normal(0.0, 6.5, size=(s2, 1)) + rng.normal(0.0, 2.2, size=(s2, s2))
-    grad = 148.0 + 11.0 * np.sin(np.linspace(0, 2.0 * math.pi, s2))[:, None] + streaks
+    s2 = 512
+    row_streaks = rng.normal(0.0, 1.0, size=(s2, 1)).astype(np.float32)
+    # Smooth horizontal brush lines with subtle longitudinal micro-grain
+    micro = rng.normal(0.0, 0.28, size=(s2, s2)).astype(np.float32)
+    alu_h = np.clip(0.5 + 0.22 * row_streaks + 0.08 * micro, 0.0, 1.0)
+    grad = 154.0 + 12.0 * np.sin(np.linspace(0, 2.0 * math.pi, s2))[:, None] + 10.5 * row_streaks + 2.5 * micro
     alu = np.stack([
-        np.clip(grad, 112, 182),
-        np.clip(grad + 4.0, 116, 188),
-        np.clip(grad + 10.0, 122, 196),
+        np.clip(grad, 118, 192),
+        np.clip(grad + 4.0, 122, 198),
+        np.clip(grad + 11.0, 128, 206),
     ], axis=-1).astype(np.uint8)
-    Image.fromarray(alu, mode="RGB").save(assets_dir / "brushed_alu.png")
+    Image.fromarray(alu, mode="RGB").save(tex_dir / "alu_basecolor.png")
+    Image.fromarray(_height_to_normal_rgb(alu_h, strength=1.8), mode="RGB").save(tex_dir / "alu_normal.png")
+    alu_rough = np.clip(0.32 - 0.07 * (alu_h - 0.5), 0.22, 0.42)
+    alu_metal = np.clip(0.91 + 0.04 * (alu_h - 0.5), 0.85, 0.96)
+    _save_scalar_map(alu_rough, tex_dir / "alu_roughness.png")
+    _save_scalar_map(alu_metal, tex_dir / "alu_metallic.png")
 
-    # 3. 256x256 Avionics Green PCB with Subtle Gold Circuit Traces & Vias
+    # 3. 512x512 Avionics Green PCB with Gold Traces, Solder Vias & IC Packages (All 4 PBR Maps)
     pcb = np.zeros((s2, s2, 3), dtype=np.uint8)
     pcb[:, :] = (16, 78, 42)
-    # Horizontal & vertical trace buses
-    for k in range(12, s2, 18):
-        pcb[k:k + 2, 10:s2 - 10] = (34, 118, 66)
-        pcb[10:s2 - 10, k:k + 2] = (28, 104, 58)
+    pcb_h = np.full((s2, s2), 0.30, dtype=np.float32)
+    pcb_r = np.full((s2, s2), 0.44, dtype=np.float32)
+    pcb_m = np.full((s2, s2), 0.05, dtype=np.float32)
+    # Horizontal & vertical copper trace buses under solder mask
+    for k in range(24, s2, 36):
+        pcb[k:k + 4, 20:s2 - 20] = (34, 124, 68)
+        pcb[20:s2 - 20, k:k + 4] = (28, 110, 60)
+        pcb_h[k:k + 4, 20:s2 - 20] = 0.52
+        pcb_h[20:s2 - 20, k:k + 4] = 0.52
+        pcb_r[k:k + 4, 20:s2 - 20] = 0.36
+        pcb_r[20:s2 - 20, k:k + 4] = 0.36
     # Gold solder pads / vias
-    for y in range(20, s2 - 16, 36):
-        for x in range(20, s2 - 16, 36):
-            pcb[y - 3:y + 4, x - 3:x + 4] = (212, 172, 62)
-            pcb[y - 1:y + 2, x - 1:x + 2] = (30, 35, 32)
-    # Subtle IC footprints
-    pcb[96:160, 96:160] = (24, 28, 32)
-    for k in range(100, 158, 6):
-        pcb[92:96, k:k + 3] = (195, 198, 205)
-        pcb[160:164, k:k + 3] = (195, 198, 205)
-        pcb[k:k + 3, 92:96] = (195, 198, 205)
-        pcb[k:k + 3, 160:164] = (195, 198, 205)
-    Image.fromarray(pcb, mode="RGB").save(assets_dir / "pcb_trace.png")
+    for y in range(40, s2 - 32, 72):
+        for x in range(40, s2 - 32, 72):
+            pcb[y - 6:y + 7, x - 6:x + 7] = (218, 178, 66)
+            pcb_h[y - 6:y + 7, x - 6:x + 7] = 0.72
+            pcb_r[y - 6:y + 7, x - 6:x + 7] = 0.22
+            pcb_m[y - 6:y + 7, x - 6:x + 7] = 0.92
+            pcb[y - 2:y + 3, x - 2:x + 3] = (28, 32, 30)
+            pcb_h[y - 2:y + 3, x - 2:x + 3] = 0.12
+            pcb_m[y - 2:y + 3, x - 2:x + 3] = 0.10
+    # Matte black QFP IC footprint with shiny tinned gull-wing leads
+    pcb[192:320, 192:320] = (24, 28, 32)
+    pcb_h[192:320, 192:320] = 0.92
+    pcb_r[192:320, 192:320] = 0.68
+    pcb_m[192:320, 192:320] = 0.04
+    for k in range(200, 316, 12):
+        for sl in (
+            (slice(184, 192), slice(k, k + 6)),
+            (slice(320, 328), slice(k, k + 6)),
+            (slice(k, k + 6), slice(184, 192)),
+            (slice(k, k + 6), slice(320, 328)),
+        ):
+            pcb[sl] = (204, 208, 214)
+            pcb_h[sl] = 0.68
+            pcb_r[sl] = 0.24
+            pcb_m[sl] = 0.90
+    Image.fromarray(pcb, mode="RGB").save(tex_dir / "pcb_basecolor.png")
+    Image.fromarray(_height_to_normal_rgb(pcb_h, strength=3.6), mode="RGB").save(tex_dir / "pcb_normal.png")
+    _save_scalar_map(pcb_r, tex_dir / "pcb_roughness.png")
+    _save_scalar_map(pcb_m, tex_dir / "pcb_metallic.png")
+
+    # 4. 256x256 Bead-Blasted Anodized Metal Micro-Grain (Normal + Roughness)
+    s3 = 256
+    bb_h = np.clip(0.5 + rng.normal(0.0, 0.16, size=(s3, s3)), 0.0, 1.0).astype(np.float32)
+    Image.fromarray(_height_to_normal_rgb(bb_h, strength=1.1), mode="RGB").save(tex_dir / "beadblast_normal.png")
+    bb_rough = np.clip(0.34 + 0.08 * (bb_h - 0.5), 0.26, 0.42)
+    _save_scalar_map(bb_rough, tex_dir / "beadblast_roughness.png")
+
+    # 5. 256x256 Rugged Matte Industrial Polymer / Rubber Stipple (Normal + Roughness)
+    pm_h = np.clip(0.5 + rng.normal(0.0, 0.22, size=(s3, s3)), 0.0, 1.0).astype(np.float32)
+    Image.fromarray(_height_to_normal_rgb(pm_h, strength=1.6), mode="RGB").save(tex_dir / "matte_polymer_normal.png")
+    pm_rough = np.clip(0.66 + 0.12 * (pm_h - 0.5), 0.54, 0.78)
+    _save_scalar_map(pm_rough, tex_dir / "matte_polymer_roughness.png")
+
+
+def generate_highres_textures(assets_dir: Path):
+    """Generate both legacy basecolor paths and full SimReady PBR texture directory."""
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    generate_pbr_textures(assets_dir)
+    # Keep legacy filenames synced for any external references
+    for src, dst in (
+        ("carbon_basecolor.png", "carbon_weave.png"),
+        ("alu_basecolor.png", "brushed_alu.png"),
+        ("pcb_basecolor.png", "pcb_trace.png"),
+    ):
+        (assets_dir / dst).write_bytes((assets_dir / src).read_bytes())
 
 
 # ---------------------------------------------------------------------------
@@ -537,7 +655,7 @@ def build_propeller_meshes(mesh_dir: Path, prop_r: float = 0.175):
     n_sec = len(sec_x)
 
     def make_blade(builder: ObjMeshBuilder, r_start: float, r_end: float, n_span: int,
-                   spin_sign: float, side_sign: float, cap_outer: bool):
+                   spin_sign: float, side_sign: float, cap_inner: bool = True, cap_outer: bool = True):
         rs = np.linspace(r_start, r_end, n_span)
         grid = np.zeros((n_span, n_sec, 3), dtype=float)
         for i, r in enumerate(rs):
@@ -567,6 +685,14 @@ def build_propeller_meshes(mesh_dir: Path, prop_r: float = 0.175):
         # Ensure outward winding for both +X and -X blades
         flip = (side_sign * spin_sign) > 0
         builder.add_smooth_grid(grid, closed_u=False, closed_v=True, uv_scale=(4.0, 1.0), flip=flip)
+        if cap_inner:
+            root_c = grid[0].mean(axis=0)
+            for j in range(n_sec):
+                j1 = (j + 1) % n_sec
+                if flip:
+                    builder.add_flat_tri(root_c, grid[0, j], grid[0, j1])
+                else:
+                    builder.add_flat_tri(root_c, grid[0, j1], grid[0, j])
         if cap_outer:
             tip_c = grid[-1].mean(axis=0)
             for j in range(n_sec):
@@ -581,8 +707,8 @@ def build_propeller_meshes(mesh_dir: Path, prop_r: float = 0.175):
         tip_prop = ObjMeshBuilder()
         r_split = 0.915 * prop_r
         for side in (1.0, -1.0):
-            make_blade(main_prop, 0.015, r_split, 18, spin_sign=sgn, side_sign=side, cap_outer=False)
-            make_blade(tip_prop, r_split, prop_r, 6, spin_sign=sgn, side_sign=side, cap_outer=True)
+            make_blade(main_prop, 0.015, r_split, 18, spin_sign=sgn, side_sign=side, cap_inner=True, cap_outer=True)
+            make_blade(tip_prop, r_split, prop_r, 6, spin_sign=sgn, side_sign=side, cap_inner=True, cap_outer=True)
         # Central folding hub bridge yoke
         main_prop.add_chamfered_box((0.0, 0.0, 0.0015), (0.022, 0.011, 0.0045), bevel=0.0015)
         main_prop.save_obj(mesh_dir / f"propeller_{name}.obj")
@@ -741,7 +867,7 @@ def build_avionics_and_sensors_meshes(mesh_dir: Path):
             j_hs.add_chamfered_box((0.0, y_fin, 0.0095), (0.0365, 0.0012, 0.0058), bevel=0.0004)
     j_hs.save_obj(mesh_dir / "jetson_heatsink.obj")
 
-    # 4. Jetson 7-Blade Axial Cooling Fan Impeller
+    # 4. Jetson 7-Blade Axial Cooling Fan Impeller (Closed 3D Solid 0.9mm Thick Blades!)
     fan = ObjMeshBuilder()
     fan.add_lathe([
         (0.0068, 0.000),
@@ -753,14 +879,23 @@ def build_avionics_and_sensors_meshes(mesh_dir: Path):
         ang = 2.0 * math.pi * k / 7.0
         c, s = math.cos(ang), math.sin(ang)
         t_c, t_s = -s, c
-        # Curved pitched fan blade
+        # True closed solid pitched fan blade (0.9 mm thickness, 0 duplicate faces!)
         p00 = np.array([0.0060 * c, 0.0060 * s, 0.0015])
         p01 = np.array([0.0060 * c + 0.0038 * t_c, 0.0060 * s + 0.0038 * t_s, 0.0052])
         p10 = np.array([0.0155 * c - 0.0025 * t_c, 0.0155 * s - 0.0025 * t_s, 0.0012])
         p11 = np.array([0.0155 * c + 0.0045 * t_c, 0.0155 * s + 0.0045 * t_s, 0.0055])
-        # Double-sided thin blade
-        fan.add_flat_quad(p00, p10, p11, p01)
-        fan.add_flat_quad(p01, p11, p10, p00)
+        n_b = np.cross(p10 - p00, p01 - p00)
+        n_b = n_b / max(float(np.linalg.norm(n_b)), 1e-9)
+        off = 0.00045 * n_b
+        a00, a01, a10, a11 = p00 + off, p01 + off, p10 + off, p11 + off
+        b00, b01, b10, b11 = p00 - off, p01 - off, p10 - off, p11 - off
+        # Top, bottom, and 4 side walls with outward normals
+        fan.add_flat_quad(a00, a10, a11, a01)
+        fan.add_flat_quad(b01, b11, b10, b00)
+        fan.add_flat_quad(a00, b00, b10, a10)
+        fan.add_flat_quad(a10, b10, b11, a11)
+        fan.add_flat_quad(a11, b11, b01, a01)
+        fan.add_flat_quad(a01, b01, b00, a00)
     fan.save_obj(mesh_dir / "jetson_fan_blades.obj")
 
     # 4b. Hollow NVIDIA-Green Fan Shroud Ring (frames the 7-blade impeller cleanly without covering it!)
@@ -771,7 +906,7 @@ def build_avionics_and_sensors_meshes(mesh_dir: Path):
         (0.0185, 0.0030),
         (0.0162, 0.0030),
         (0.0160, 0.000),
-    ], n_seg=32, axis="z", smooth=True)
+    ], n_seg=32, axis="z", smooth=True, cap_bottom=False, cap_top=False)
     ring.save_obj(mesh_dir / "jetson_fan_ring.obj")
 
     # 5. Aerodynamic Lathe-Revolved RTK-GNSS Dual-Band Mushroom Radome
@@ -1135,9 +1270,20 @@ def generate_all_uav_assets(assets_dir: Path):
     build_gimbal_meshes(mesh_dir)
     build_landing_gear_meshes(mesh_dir)
     build_hillside_vegetation_meshes(mesh_dir)
+
+    # Also sync self-contained SimReady .mjz-ready asset package (`assets/hk_hillfire_uav/`)
+    simready_dir = assets_dir / "hk_hillfire_uav"
+    sr_meshes = simready_dir / "meshes"
+    sr_textures = simready_dir / "textures"
+    sr_meshes.mkdir(parents=True, exist_ok=True)
+    generate_pbr_textures(sr_textures)
+    for obj_f in sorted(mesh_dir.glob("*.obj")):
+        if not obj_f.name.startswith("tree_"):
+            (sr_meshes / obj_f.name).write_bytes(obj_f.read_bytes())
+
     obj_files = sorted(mesh_dir.glob("*.obj"))
     total_kb = sum(f.stat().st_size for f in obj_files) / 1024.0
-    print(f"Generated {len(obj_files)} industrial CAD OBJ meshes ({total_kb:.1f} KB total) + 3 high-res textures in {assets_dir}")
+    print(f"Generated {len(obj_files)} industrial CAD OBJ meshes ({total_kb:.1f} KB total) + full multi-layer PBR textures in {assets_dir} & {simready_dir}")
 
 
 if __name__ == "__main__":

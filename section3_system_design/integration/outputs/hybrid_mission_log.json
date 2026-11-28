@@ -1,20 +1,24 @@
 {
   "video_path": "/Users/zhou/\u7a0b\u5e8f\u5458\u7684\u4fee\u517b/ROSE/ROSE5770/Hill-Fire-Detection-Model/section3_system_design/integration/outputs/hybrid_swarm_fpv_demo.mp4",
   "storyboard_path": "/Users/zhou/\u7a0b\u5e8f\u5458\u7684\u4fee\u517b/ROSE/ROSE5770/Hill-Fire-Detection-Model/section3_system_design/integration/outputs/hybrid_director_storyboard.png",
-  "onnx_model_used": "v8n_aug.onnx",
+  "onnx_model_used": "v8n_aerial_aug.onnx",
+  "onnx_input_size": [
+    640,
+    640
+  ],
   "total_frames": 686,
   "fps": 30,
   "duration_s": 22.87,
-  "onnx_mean_ms": 6.2,
-  "onnx_mean_fps": 161.2,
+  "onnx_mean_ms": 19.74,
+  "onnx_mean_fps": 50.7,
   "fire_confirmed": true,
-  "confirm_time_s": 5.29,
+  "confirm_time_s": 4.79,
   "ray_dem_wgs84": [
-    22.4148595,
-    114.1268523,
-    256.77
+    22.4149165,
+    114.1270897,
+    255.14
   ],
-  "ray_dem_error_m": 0.45,
-  "min_inter_uav_dist_fullscale_m": 44.3,
+  "ray_dem_error_m": 1.45,
+  "min_inter_uav_dist_fullscale_m": 44.7,
   "collisions": 0
 }

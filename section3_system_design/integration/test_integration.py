@@ -33,6 +33,7 @@ from contracts import (
     load_section4_jsonl,
     project_perimeter,
     project_world_point_to_camera,
+    resolve_section4_onnx_model,
     write_section4_jsonl,
 )
 from end_to_end_pipeline import run_closed_loop_mission, run_live_onnx_smoke_check
@@ -129,10 +130,12 @@ class TestSection3To4Integration(unittest.TestCase):
         self.assertGreaterEqual(res["min_fire_clear_overall"], 15.0)
 
     def test_06_live_section4_onnx_model_execution(self):
-        if SECTION4_DIR is None or not (SECTION4_DIR / "models" / "v8n_base.onnx").exists():
-            self.skipTest("Companion Hill-Fire-Detection-Sim/section4_ai/models/v8n_base.onnx not checked out")
+        onnx_model = resolve_section4_onnx_model("v8n_aerial_aug.onnx")
+        if onnx_model is None:
+            self.skipTest("Companion Hill-Fire-Detection-Sim/section4_ai/models/*.onnx not checked out")
         onnx_res = run_live_onnx_smoke_check(_THIS_DIR / "outputs")
         self.assertTrue(onnx_res["onnx_checked"])
+        self.assertEqual(onnx_res["input_shape"], [1, 3, 640, 640])
         self.assertGreater(onnx_res["cpu_fps"], 35.0)
         self.assertLess(onnx_res["cpu_p95_ms"], 30.0)
 
