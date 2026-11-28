@@ -1,6 +1,6 @@
 # 3. System Design and Methodology
 
-*(Note for team merge: Figures `3.1`–`3.9` and Tables `3.1`–`3.2` are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.)*
+*(Note for team merge: Figures `3.1`–`3.10` and Tables `3.1`–`3.2` are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.)*
 
 ## 3.1 Overall Decentralized Autonomous Swarm Architecture
 
@@ -28,7 +28,7 @@ Each UAV uses a 650 mm woven carbon-fiber X4 airframe with an exact **4.50 kg** 
 *Figure 3.2. Self-created Filament PBR (`mjrf`) 1-to-1 MuJoCo hardware blueprint of the audited SimReady 4.50 kg / 650 mm carbon X4 UAV, illustrating exact module-by-module correspondence with Table 3.1 across front-3/4 and rear-3/4 studio views.*
 
 ![Figure 3.3: Staged 3D Exploded Subsystem Teardown of the HK Hill-Fire UAV in Filament PBR](mujoco_sim/outputs/mujoco_uav_exploded_poster.png)
-*Figure 3.3. Self-created six-batch 3D exploded subsystem teardown rendered in MuJoCo Filament PBR (`mjrf`), sequentially exposing all 42 watertight CAD components across Table 3.1's six hardware groups (companion 27.6 s animated teardown video `mujoco_uav_exploded_breakdown.mp4` and 360° collider turntable `mujoco_uav_pbr_turntable.mp4` are provided for oral presentation).*
+*Figure 3.3. Self-created six-batch 3D exploded subsystem teardown rendered in MuJoCo Filament PBR (`mjrf`), sequentially exposing all 42 watertight CAD components across Table 3.1's six hardware groups. Standalone hardware modeling videos (`mujoco_uav_exploded_breakdown.mp4`, 27.6 s; `mujoco_uav_pbr_turntable.mp4`, 10.0 s) are packaged separately from the operational mission demonstrations for oral presentation.*
 
 ## 3.3 Positioning, State Estimation, and Ray–DEM Fire Geolocation
 
@@ -60,12 +60,13 @@ An onboard Behavior Tree coordinates five states: *Risk-Map Patrol*, *3-Frame Ve
 
 ## 3.7 Multi-Level Simulation and End-to-End Section 4 Integration
 
-Four complementary verification layers validated the complete system (**Table 3.2**):
+Five complementary verification layers validated the complete system (**Table 3.2**):
 
 1. **2.5D/3D Hillside Benchmark (`swarm_sim.py`, `swarm_3d_sim.py`, Figure 3.6)**: Over a 500 m × 500 m Hong Kong DEM with a monsoon-driven elliptical fire spread model (Rothermel, 1972), the 4-UAV swarm detected ignition in **13.0 s** vs. **148.0 s** for a single UAV (**-91.2%**) and sustained **96.0%** coverage (**99.9%** during `UAV-2`'s **87.0–172.0 s** relay) vs. **31.5%** post-detection baseline, with **zero collisions** (min **34.4 m**) and **zero fire breaches** (min **20.6 m**).
 2. **30-Trial Monte Carlo & Safety Ablation (`monte_carlo_eval.py`)**: Across 30 randomized ignitions and wind headings ($N \in \{1, 2, 4, 6\}$), **4 UAVs** proved cost-optimal (**15.9 ± 15.1 s** detection, **-85.6%**; **99.9%** coverage), while disabling the APF/reciprocal safety barrier increased breach rate from **0.0%** to **36.7%**.
 3. **SimReady MuJoCo 6-DOF Rigid-Body Physics (`mujoco_sim/`, Todorov et al., 2012, Figure 3.7)**: The standalone SimReady UAV asset passed all 7 static/PBR/mesh hygiene checks (**0 warnings**, **0** collider ray gaps, **-0.008 mm** resting hover) and 10 physical drop, articulation, and thin-slab impact scenarios. At 200 Hz RK4 with four individual motor actuators and active gimbals, single-UAV tests verified S-curve avoidance (**0.322 m** RMSE) and 10 m/s gust rejection (**0.193 m** drift, **14.89°** peak tilt), while the 4-UAV 3D `<hfield>` swarm confirmed collision-free tracking and RTH self-healing (**42.5 m** eq. min separation; **0 collisions**).
 4. **Section 4 ↔ Section 3 Closed-Loop Integration & Live FPV Mission (`integration/`, Figures 3.8–3.9)**: Directly binding Section 4's `ConfirmationGate`, `wind_forecast.project_perimeter`, and upgraded 640×640 YOLOv8n ONNX detector (`v8n_aerial_aug.onnx`, **48.5 FPS**, **24.4 ms** p95 CPU latency on 720p EO input) to Section 3's Ray–DEM localizer and APF planner eliminated **100%** of false swarm dispatches across three Hong Kong confusers (**0/3** vs. **3/3** RGB-only), geolocated confirmed ignition to **0.39 m** in HK WGS-84 GeoJSON, and boosted expanded-fire 15 s downwind-front coverage by **+5.2 pp** (**89.7%** vs. **84.6%**; **97.7%** overall; **6/6** automated contract tests passing). Running `v8n_aerial_aug.onnx` live on `UAV-3`'s stabilized MuJoCo EO/LWIR gimbal feed (**Figure 3.9**) further demonstrated **0** false alarms during ridge patrol, autonomous confirmation and intercept (**87.8%** post-confirm live detection rate; **50.7 FPS** / **19.7 ms** in the multi-camera director cut), and collision-free 4-UAV APF tracking + `UAV-2` RTH relay (**44.7 m** min separation; **0 collisions**).
+5. **True 1:1 Clear Water Bay Country Park End-to-End Mission (`build_cwb_scene.py`, `render_cwb_keynote_cinema.py`, Figure 3.10)**: Deploying the audited 6-DOF UAVs over a real **1.66 km × 1.66 km** Hong Kong Clear Water Bay DEM populated with **1,148** subtropical trees, a rooftop Fire Station GCS, and two **8.6 m** HK FSD fire engines verified the full rooftop-launch-to-suppression chain in a standalone **65.0 s** mission film (separated from the hardware modeling videos, with distance-adaptive 3D quadrotor rendering in wide overviews). Live `v8n_aerial_aug.onnx` (**23.2 ms** mean / **43.0 FPS**) confirmed ignition at **9.3 s** (**1.15 m** Ray–DEM WGS-84 error), completed bidirectional RF alert/ACK transmission and two-hop `UAV-3` (+74 m AGL) Ad-hoc Mesh relay to the Fire Station GCS mast for FSD dispatch, and maintained **44.6 m** minimum inter-UAV separation with **0 collisions**.
 
 **Table 3.2. Summary of Multi-Level Quantitative Verification Results (`section3_system_design/`)**
 
@@ -81,6 +82,7 @@ Four complementary verification layers validated the complete system (**Table 3.
 | **SimReady MuJoCo 6-DOF Physics (`mujoco_sim/`)** | 7+10 audit + `<hfield>` | **PASS; 0.193 m; 0 coll.** | S-curve **0.322 m**; sep **42.5 m** eq.; LiDAR **0.04 m** |
 | **Section 4 ↔ 3 Closed-Loop (`integration/`)** | 3/3 RGB false; 84.6% front | **0/3 false; 89.7% front** | **+5.2 pp** downwind; **0.39 m** alert; **48.5 FPS** (640px) |
 | **Live 640px EO/LWIR FPV + Hybrid Swarm** | Patrol → Detect → Relay | **0 false; 44.7 m; 0 coll.** | **50.7 FPS** (`19.7 ms`); **87.8%** live lock; **6/6** tests |
+| **1:1 Clear Water Bay Full Mission (`mujoco_sim/`)** | 1.66 km DEM · 1,148 trees | **9.3 s lock; 1.15 m; 0 coll.** | **43.0 FPS** (`23.2 ms`); **44.6 m** sep; **2-hop** relay |
 
 ![Figure 3.6: Multi-UAV Cooperative Hill-Fire Detection & Perimeter Tracking Simulation](outputs/figure4_swarm_simulation.png)
 *Figure 3.6. Self-created 2.5D multi-UAV cooperative simulation results: (a) Stage 1→2 Voronoi patrol and fire summon; (b) Stage 3 tangent RTH detour of UAV-2 and 3-UAV self-healing; (c) real-time perimeter coverage comparison; (d) inter-UAV and fire-core safety clearance verification.*
@@ -92,7 +94,10 @@ Four complementary verification layers validated the complete system (**Table 3.
 *Figure 3.8. Self-created Section 4 ↔ Section 3 end-to-end closed-loop verification: (a) adversarial HK confuser rejection and Ray–DEM alert localization; (b) Section 4 `ConfirmationGate` thermal ΔT and 2-hit persistence filtering; (c) Section 4 15 s wind-spread projection steering Section 3 downwind-prioritized APF formation; (d) closed-loop downwind coverage gain and live 640×640 `v8n_aerial_aug.onnx` edge latency scorecard.*
 
 ![Figure 3.9: Live Closed-Loop Multi-Camera Director's Cut Coupling 4-UAV MuJoCo Swarm with UAV-3 EO/LWIR FPV](integration/outputs/hybrid_director_storyboard.png)
-*Figure 3.9. Self-created 6-frame storyboard from the unified 22.9 s multi-camera closed-loop demonstration (`hybrid_swarm_fpv_demo.mp4`), showing seamless transition from 4-UAV hillside patrol (1–2) into UAV-3's live EO/LWIR gimbal executing 640×640 `v8n_aerial_aug.onnx` + thermal confirmation and autonomous fire intercept (3, 5), followed by 4-UAV APF perimeter tracking and UAV-2 tangent RTH self-healing with live FPV picture-in-picture (4, 6). Companion Monte Carlo (`figure_s1_monte_carlo_ablation.png`), 6-view SimReady audit (`mujoco_uav_6view_inspection.png`), and six HD MP4 presentation videos are archived in the repository.*
+*Figure 3.9. Self-created 6-frame storyboard from the 22.9 s multi-camera hillside demonstration (`hybrid_swarm_fpv_demo.mp4`), showing transition from 4-UAV patrol (1–2) into UAV-3's live EO/LWIR gimbal executing 640×640 `v8n_aerial_aug.onnx` + thermal confirmation and fire intercept (3, 5), followed by 4-UAV APF tracking and UAV-2 RTH self-healing with live FPV picture-in-picture (4, 6).*
+
+![Figure 3.10: Standalone 1:1 Clear Water Bay Country Park End-to-End Mission Demonstration Storyboard](mujoco_sim/outputs/cwb_mission_demo_storyboard.png)
+*Figure 3.10. Self-created 12-beat storyboard from the standalone 65.0 s true-1:1 Clear Water Bay Country Park mission demonstration (`ROSE5770_ClearWaterBay_Mission_Demo.mp4`, cleanly separated from the hardware modeling videos with no intro sequence), illustrating Fire Station rooftop launch (1–2), 3D canopy patrol and live 640×640 `v8n_aerial_aug.onnx` + thermal fire lock at 1.15 m Ray–DEM error (3–4), bidirectional RF alert/ACK handshake to the GCS mast (5), two-stage wind- and DEM-informed 3D corridor planning (6–7), synchronized 3-UAV rooftop takeoff and 4-UAV Ad-Hoc Mesh tracking with modeled 3D overview quadrotors (8–10), two-hop `UAV-3` (+74 m) relay dispatching two 1:1 HK FSD fire engines (11), and targeted suppression to 0% flames (12). Companion Monte Carlo (`figure_s1_monte_carlo_ablation.png`), 6-view SimReady audit (`mujoco_uav_6view_inspection.png`), and seven HD MP4 presentation videos are archived in the repository.*
 
 ---
 

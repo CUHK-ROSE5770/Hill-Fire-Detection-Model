@@ -9,7 +9,7 @@ Features:
   - A4 Hong Kong academic layout (2.2 cm margins, Times New Roman, 1.15 spacing, justified)
   - Clean native Word bold/italic/subscript/superscript math formatting (zero raw LaTeX)
   - Styled Tables (Table 3.1 & Table 3.2) with navy headers, zebra rows, cell padding, cantSplit
-  - All 9 high-resolution 300 DPI self-created figures (Figures 3.1-3.9) embedded at full readable
+  - All 10 high-resolution self-created figures (Figures 3.1-3.10) embedded at full readable
     width with keep_with_next so captions never detach across page breaks
   - APA 6th hanging-indent References + subtle running page-number footer
 """
@@ -250,7 +250,7 @@ def build_docx():
 
     add_rich_paragraph(
         doc,
-        [("Note for team merge: Figures 3.1–3.9 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
+        [("Note for team merge: Figures 3.1–3.10 and Tables 3.1–3.2 are 100% self-created and excluded from the 3,000-word limit; renumber sequentially during final assembly.", {"italic": True, "size_pt": 9.0, "color": MUTED})],
         space_after=8, align=WD_ALIGN_PARAGRAPH.LEFT
     )
 
@@ -354,7 +354,7 @@ def build_docx():
     add_figure_block(
         doc,
         base / "mujoco_sim" / "outputs" / "mujoco_uav_exploded_poster.png",
-        [("Figure 3.3. ", {"bold": True}), "Self-created six-batch 3D exploded subsystem teardown rendered in MuJoCo Filament PBR (mjrf), sequentially exposing all 42 watertight CAD components across Table 3.1's six hardware groups (companion 27.6 s animated teardown video mujoco_uav_exploded_breakdown.mp4 and 360° collider turntable mujoco_uav_pbr_turntable.mp4 are provided for oral presentation)."],
+        [("Figure 3.3. ", {"bold": True}), "Self-created six-batch 3D exploded subsystem teardown rendered in MuJoCo Filament PBR (mjrf), sequentially exposing all 42 watertight CAD components across Table 3.1's six hardware groups. Standalone hardware modeling videos (mujoco_uav_exploded_breakdown.mp4, 27.6 s; mujoco_uav_pbr_turntable.mp4, 10.0 s) are packaged separately from the operational mission demonstrations for oral presentation."],
         width_in=6.35
     )
 
@@ -461,7 +461,7 @@ def build_docx():
     # ==================== 3.7 ====================
     add_heading_custom(doc, "3.7 Multi-Level Simulation and End-to-End Section 4 Integration", level=2)
     add_rich_paragraph(doc, [
-        "Four complementary verification layers validated the complete system (",
+        "Five complementary verification layers validated the complete system (",
         ("Table 3.2", {"bold": True}), "):"
     ], space_after=4)
 
@@ -518,6 +518,20 @@ def build_docx():
         ("50.7 FPS", {"bold": True}), " / ", ("19.7 ms", {"bold": True}),
         " in the multi-camera director cut), and collision-free 4-UAV APF tracking + UAV-2 RTH relay (",
         ("44.7 m", {"bold": True}), " min separation; ", ("0 collisions", {"bold": True}), ")."
+    ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=4)
+
+    add_rich_paragraph(doc, [
+        ("5. True 1:1 Clear Water Bay Country Park End-to-End Mission (build_cwb_scene.py, render_cwb_keynote_cinema.py, Figure 3.10): ", {"bold": True}),
+        "Deploying the audited 6-DOF UAVs over a real ", ("1.66 km × 1.66 km", {"bold": True}),
+        " Hong Kong Clear Water Bay DEM populated with ", ("1,148", {"bold": True}),
+        " subtropical trees, a rooftop Fire Station GCS, and two ", ("8.6 m", {"bold": True}),
+        " HK FSD fire engines verified the full rooftop-launch-to-suppression chain in a standalone ",
+        ("65.0 s", {"bold": True}),
+        " mission film (separated from the hardware modeling videos, with distance-adaptive 3D quadrotor rendering in wide overviews). Live v8n_aerial_aug.onnx (",
+        ("23.2 ms", {"bold": True}), " mean / ", ("43.0 FPS", {"bold": True}),
+        ") confirmed ignition at ", ("9.3 s", {"bold": True}), " (", ("1.15 m", {"bold": True}),
+        " Ray–DEM WGS-84 error), completed bidirectional RF alert/ACK transmission and two-hop UAV-3 (+74 m AGL) Ad-hoc Mesh relay to the Fire Station GCS mast for FSD dispatch, and maintained ",
+        ("44.6 m", {"bold": True}), " minimum inter-UAV separation with ", ("0 collisions", {"bold": True}), "."
     ], left_indent_cm=0.55, first_line_indent_cm=-0.35, space_after=6)
 
     add_styled_table(
@@ -585,6 +599,12 @@ def build_docx():
                 [("0 false; 44.7 m; 0 coll.", {"bold": True})],
                 [("50.7 FPS", {"bold": True}), " (19.7 ms); ", ("87.8%", {"bold": True}), " live lock; ", ("6/6", {"bold": True}), " tests"]
             ],
+            [
+                "1:1 Clear Water Bay Full Mission (mujoco_sim/)",
+                "1.66 km DEM · 1,148 trees",
+                [("9.3 s lock; 1.15 m; 0 coll.", {"bold": True})],
+                [("43.0 FPS", {"bold": True}), " (23.2 ms); ", ("44.6 m", {"bold": True}), " sep; ", ("2-hop", {"bold": True}), " relay"]
+            ],
         ],
         col_widths_cm=[5.2, 3.5, 3.6, 4.3],
         center_cols=[1, 2],
@@ -614,8 +634,15 @@ def build_docx():
     add_figure_block(
         doc,
         base / "integration" / "outputs" / "hybrid_director_storyboard.png",
-        [("Figure 3.9. ", {"bold": True}), "Self-created 6-frame storyboard from the unified 22.9 s multi-camera closed-loop demonstration (hybrid_swarm_fpv_demo.mp4), showing seamless transition from 4-UAV hillside patrol (1–2) into UAV-3's live EO/LWIR gimbal executing 640×640 v8n_aerial_aug.onnx + thermal confirmation and autonomous fire intercept (3, 5), followed by 4-UAV APF perimeter tracking and UAV-2 tangent RTH self-healing with live FPV picture-in-picture (4, 6). Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 6-view SimReady audit (mujoco_uav_6view_inspection.png), and six HD MP4 presentation videos are archived in the repository."],
+        [("Figure 3.9. ", {"bold": True}), "Self-created 6-frame storyboard from the 22.9 s multi-camera hillside demonstration (hybrid_swarm_fpv_demo.mp4), showing transition from 4-UAV patrol (1–2) into UAV-3's live EO/LWIR gimbal executing 640×640 v8n_aerial_aug.onnx + thermal confirmation and fire intercept (3, 5), followed by 4-UAV APF tracking and UAV-2 RTH self-healing with live FPV picture-in-picture (4, 6)."],
         width_in=6.35
+    )
+
+    add_figure_block(
+        doc,
+        base / "mujoco_sim" / "outputs" / "cwb_mission_demo_storyboard.png",
+        [("Figure 3.10. ", {"bold": True}), "Self-created 12-beat storyboard from the standalone 65.0 s true-1:1 Clear Water Bay Country Park mission demonstration (ROSE5770_ClearWaterBay_Mission_Demo.mp4, cleanly separated from the hardware modeling videos with no intro sequence), illustrating Fire Station rooftop launch (1–2), 3D canopy patrol and live 640×640 v8n_aerial_aug.onnx + thermal fire lock at 1.15 m Ray–DEM error (3–4), bidirectional RF alert/ACK handshake to the GCS mast (5), two-stage wind- and DEM-informed 3D corridor planning (6–7), synchronized 3-UAV rooftop takeoff and 4-UAV Ad-Hoc Mesh tracking with modeled 3D overview quadrotors (8–10), two-hop UAV-3 (+74 m) relay dispatching two 1:1 HK FSD fire engines (11), and targeted suppression to 0% flames (12). Companion Monte Carlo (figure_s1_monte_carlo_ablation.png), 6-view SimReady audit (mujoco_uav_6view_inspection.png), and seven HD MP4 presentation videos are archived in the repository."],
+        width_in=6.4
     )
 
     # ==================== REFERENCES (APA 6th) ====================

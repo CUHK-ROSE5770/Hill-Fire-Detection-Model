@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """
-ROSE5770 Apple-Keynote Product Launch Film — TRUE 1:1 METRIC SCALE (1 unit = 1 meter!)
-  [PART 1] Original Filament PBR 3D UAV Exploded Breakdown (100% Preserved, 27.6 s)
-    -> Pixel-Locked Radial Match-Cut onto 1:1 HK Clear Water Bay Fire Station Rooftop Pad #0
-  [PART 2] Clean, Deliberate Product-Film Narrative (65.0 s, Minimalist Apple Keynote HUD):
-    Shot 1 (0.0-5.6s)   : Rooftop Match-Cut & Liftoff -> Calm 1:1 Clear Water Bay Macro Reveal
+ROSE5770 Standalone 1:1 Clear Water Bay Mission Demonstration Film (TRUE 1:1 METRIC SCALE)
+  - Separated cleanly from Hardware Modeling / Teardown Videos (`mujoco_uav_exploded_breakdown.mp4`
+    and `mujoco_uav_pbr_turntable.mp4`) with ZERO opening intro video or studio match-cut.
+  - Direct Clear Water Bay Fire Station Rooftop Launch -> 65.0 s Product-Film Narrative:
+    Shot 1 (0.0-5.6s)   : Direct Rooftop Pad Hero Reveal & Liftoff -> 1:1 Clear Water Bay Macro Reveal
     Shot 2 (5.6-9.2s)   : Smooth Focus onto Scout UAV-0 Skimming Subtropical Forest Canopy
     Shot 3 (9.2-14.4s)  : Single Clean FPV Fire Detection -> Glowing Fire Box + 2.8 s PAUSE
-    Shot 4 (14.4-19.2s) : Locked Wide Angle -> Parabolic Golden Data Arc to Fire Station GCS
+    Shot 4 (14.4-19.2s) : Locked Wide Angle -> Precision RF Alert Uplink, Mast Lock & GCS ACK Handshake
     Shot 5A (19.2-24.0s): Locked High-Angle Overview -> Path Planning BASIS [4.8 s PAUSED]
     Shot 5B (24.0-31.2s): Same Locked Overview -> Live 3D Route Unroll + Planning FEATURES [3.8 s PAUSED]
-    Shot 6 (31.2-39.6s) : Wide Angle Synchronized Rooftop Takeoff -> 4-UAV Ad-Hoc Mesh Convergence
+    Shot 6 (31.2-39.6s) : Wide Angle Synchronized 3-UAV Rooftop Takeoff -> 4-UAV Ad-Hoc Mesh Convergence
     Shot 7 (39.6-46.6s) : Direct Cut -> Single-UAV Stabilized FPV Wildfire Tracking
-    Shot 8 (46.6-53.6s) : Locked Wide Angle -> Final Data Return + 2x 1:1 HK FSD Fire Engines Entering
-    Shot 9 (53.6-65.0s) : Parabolic Water Suppression -> Fire Completely Vanishes (0%) -> Keynote Outro
+    Shot 8 (46.6-53.6s) : Locked Wide Angle -> Multi-Hop Ad-Hoc Mesh Relay (UAV-3 -> GCS) + 2x HK FSD Engines
+    Shot 9 (53.6-65.0s) : Parabolic Water Suppression -> Fire Completely Vanishes (0%) -> Clean Finale
 """
 
 from __future__ import annotations
@@ -22,7 +22,6 @@ import argparse
 import json
 import math
 from pathlib import Path
-import subprocess
 import sys
 import time
 
@@ -122,6 +121,69 @@ def rotmat_to_mj_quat(R: np.ndarray) -> np.ndarray:
     q = np.zeros(4, dtype=np.float64)
     mujoco.mju_mat2Quat(q, R.astype(np.float64).flatten())
     return q
+
+
+def mj_quat_to_rotmat(q: np.ndarray) -> np.ndarray:
+    m9 = np.zeros(9, dtype=np.float64)
+    mujoco.mju_quat2Mat(m9, np.asarray(q, dtype=np.float64))
+    return m9.reshape(3, 3)
+
+
+def add_oriented_box(
+    scn,
+    pos: np.ndarray,
+    half_sizes,
+    rot_mat: np.ndarray,
+    rgba,
+    emission: float = 0.0,
+    specular: float = 0.35,
+    shininess: float = 0.45,
+):
+    if scn.ngeom >= scn.maxgeom:
+        return
+    g = scn.geoms[scn.ngeom]
+    mujoco.mjv_initGeom(
+        g,
+        mujoco.mjtGeom.mjGEOM_BOX,
+        np.asarray(half_sizes, dtype=np.float64),
+        np.asarray(pos, dtype=np.float64),
+        np.asarray(rot_mat, dtype=np.float64).flatten(),
+        np.asarray(rgba, dtype=np.float32),
+    )
+    g.emission = float(emission)
+    g.specular = float(specular)
+    g.shininess = float(shininess)
+    g.reflectance = 0.0
+    scn.ngeom += 1
+
+
+def add_oriented_cyl(
+    scn,
+    pos: np.ndarray,
+    radius: float,
+    half_len: float,
+    rot_mat: np.ndarray,
+    rgba,
+    emission: float = 0.0,
+    specular: float = 0.35,
+    shininess: float = 0.45,
+):
+    if scn.ngeom >= scn.maxgeom:
+        return
+    g = scn.geoms[scn.ngeom]
+    mujoco.mjv_initGeom(
+        g,
+        mujoco.mjtGeom.mjGEOM_CYLINDER,
+        np.array([radius, half_len, 0.0], dtype=np.float64),
+        np.asarray(pos, dtype=np.float64),
+        np.asarray(rot_mat, dtype=np.float64).flatten(),
+        np.asarray(rgba, dtype=np.float32),
+    )
+    g.emission = float(emission)
+    g.specular = float(specular)
+    g.shininess = float(shininess)
+    g.reflectance = 0.0
+    scn.ngeom += 1
 
 
 def load_keynote_fonts() -> dict[str, ImageFont.FreeTypeFont]:
@@ -420,72 +482,299 @@ def draw_cwb_wildfire_1to1(scn, dem: ClearWaterBayDEM, t_fire: float, t_anim: fl
                                    [float(rgb_c[0]), float(rgb_c[1]), float(rgb_c[2]), float(al_c)], emission=0.22)
 
 
-def draw_uav_tactical_beacons(scn, positions: list[np.ndarray], active_uavs: list[int], cam_dist: float):
-    if cam_dist < 26.0:
-        return
-    u_halo = smoothstep((cam_dist - 26.0) / 72.0)
-    r_halo = lerp(0.65, 3.6, min(1.0, cam_dist / 260.0)) * u_halo
-    for i in active_uavs:
-        c = SWARM_RGB[i]
-        add_sphere_geom(scn, positions[i], r_halo, [c[0], c[1], c[2], 0.44 * u_halo], emission=0.98)
-        add_sphere_geom(scn, positions[i], r_halo * 0.46, [1.0, 1.0, 1.0, 0.92 * u_halo], emission=1.0)
+def draw_overview_3d_uav_models(
+    scn,
+    positions: list[np.ndarray],
+    quats: list[np.ndarray],
+    active_uavs: list[int],
+    render_uavs: list[int],
+    cam_pos: np.ndarray,
+    t_anim: float,
+    roof_z: float,
+    fovy_deg: float = FOVY_WIDE,
+):
+    """
+    Distance-adaptive articulated 3D Carbon X4 Quadrotor rendering for wide/overview shots.
+    Replaces crude glowing dot markers with recognizable 6-DOF pose-aligned 3D quadrotors:
+      - Chamfered carbon center plates + role-colored top bezel
+      - Signature bright-orange 6S LiPo pack underneath
+      - Pearl-white RTK-GNSS mast & mushroom dome
+      - Front 2-axis EO/LWIR gimbal pod + cyan lens
+      - Dual carbon T-skid landing gear + rear MIMO antenna whips
+      - 4 angled X4 arms with red folding clamps, metallic motor bells,
+        translucent rotor sweep discs & counter-rotating carbon blades!
+    """
+    fovy_scale = math.tan(0.5 * math.radians(fovy_deg)) / math.tan(0.5 * math.radians(42.0))
+    active_set = set(active_uavs)
+
+    for i in render_uavs:
+        pos = positions[i]
+        d_i = float(np.linalg.norm(pos - cam_pos))
+        if d_i < 14.5:
+            # Close-up camera: real 1:1 42-part CAD MuJoCo UAV is already crystal clear!
+            continue
+
+        # Target ~74 px screen span across wide/overview distances for crisp silhouette clarity
+        u_dist = smoothstep((d_i - 14.5) / 14.0)
+        k_target = float(np.clip(0.080 * d_i * fovy_scale, 1.0, 23.0))
+        k_air = lerp(1.0, k_target, u_dist)
+
+        if i not in active_set:
+            # Staged on Fire Station rooftop pads (~5 m pad spacing): keep compact so 3 UAVs never overlap
+            s = min(k_air, 2.75)
+            is_spinning = False
+        else:
+            is_spinning = True
+            if i > 0:
+                # Smoothly ramp from rooftop staging size -> full overview 3D size during ascent
+                h_roof = max(0.0, float(pos[2]) - roof_z)
+                u_lift = smoothstep(h_roof / 16.0)
+                s = lerp(min(k_air, 2.75), k_air, u_lift)
+            else:
+                s = k_air
+
+        if s <= 1.26:
+            continue
+
+        a = smoothstep((s - 1.24) / 0.52)
+        R = mj_quat_to_rotmat(quats[i])
+        cr, cg, cb = SWARM_RGB[i]
+
+        def wp(lx: float, ly: float, lz: float) -> np.ndarray:
+            return pos + R @ (np.array([lx, ly, lz], dtype=np.float64) * s)
+
+        # 1. Central chamfered carbon decks + subtle role-colored top identification shell
+        add_oriented_box(scn, wp(0.0, 0.0, 0.022), [0.135 * s, 0.102 * s, 0.015 * s], R,
+                         [0.18, 0.21, 0.26, a], emission=0.04, specular=0.45)
+        add_oriented_box(scn, wp(0.0, 0.0, -0.006), [0.106 * s, 0.080 * s, 0.026 * s], R,
+                         [0.12, 0.14, 0.18, a], emission=0.02, specular=0.30)
+        add_oriented_box(scn, wp(0.0, 0.0, 0.039), [0.096 * s, 0.068 * s, 0.010 * s], R,
+                         [cr, cg, cb, a], emission=0.38, specular=0.50)
+
+        # 2. Signature fireproof orange 6S 16Ah LiPo battery pack underneath
+        add_oriented_box(scn, wp(-0.014, 0.0, -0.050), [0.095 * s, 0.052 * s, 0.032 * s], R,
+                         [0.98, 0.38, 0.06, a], emission=0.14, specular=0.30)
+
+        # 3. Top pearl-white RTK-GNSS mast & mushroom dome
+        add_line_geom(scn, wp(-0.01, 0.0, 0.042), wp(-0.01, 0.0, 0.112), 0.013 * s,
+                      [0.76, 0.80, 0.86, a], emission=0.08)
+        add_oriented_ellipsoid(scn, wp(-0.01, 0.0, 0.122), [0.048 * s, 0.048 * s, 0.022 * s], R,
+                               [0.96, 0.98, 1.00, a], emission=0.22)
+
+        # 4. Front underslung 2-axis EO/LWIR stabilized gimbal pod + sapphire lens
+        add_oriented_box(scn, wp(0.138, 0.0, -0.048), [0.046 * s, 0.044 * s, 0.036 * s], R,
+                         [0.24, 0.27, 0.33, a], emission=0.04, specular=0.45)
+        add_sphere_geom(scn, wp(0.184, 0.0, -0.048), 0.021 * s, [0.30, 0.88, 1.00, a], emission=0.42)
+
+        # 5. Rear dual Ad-Hoc Mesh MIMO antenna whips
+        for side_y in (-1.0, 1.0):
+            add_line_geom(
+                scn,
+                wp(-0.112, 0.036 * side_y, 0.022),
+                wp(-0.146, 0.056 * side_y, 0.106),
+                0.009 * s,
+                [0.22, 0.25, 0.30, a],
+                emission=0.05,
+            )
+
+        # 6. Dual carbon T-skid landing gear
+        for side_y in (-1.0, 1.0):
+            add_line_geom(
+                scn,
+                wp(0.0, 0.068 * side_y, -0.026),
+                wp(0.0, 0.128 * side_y, -0.156),
+                0.014 * s,
+                [0.24, 0.28, 0.34, a],
+                emission=0.04,
+            )
+            add_line_geom(
+                scn,
+                wp(-0.158, 0.128 * side_y, -0.156),
+                wp(0.158, 0.128 * side_y, -0.156),
+                0.015 * s,
+                [0.26, 0.30, 0.36, a],
+                emission=0.05,
+            )
+
+        # 7. Four X4 carbon arms + anodized red clamps + BLDC motor bells + spinning 2-blade rotors
+        arms = ((1.0, 1.0, 1.0), (1.0, -1.0, -1.0), (-1.0, 1.0, -1.0), (-1.0, -1.0, 1.0))
+        for arm_idx, (sx, sy, spin_sign) in enumerate(arms):
+            p_hub = wp(0.072 * sx, 0.072 * sy, 0.012)
+            p_clamp0 = wp(0.115 * sx, 0.115 * sy, 0.014)
+            p_clamp1 = wp(0.148 * sx, 0.148 * sy, 0.016)
+            p_tip = wp(0.258 * sx, 0.258 * sy, 0.022)
+            add_line_geom(scn, p_hub, p_tip, 0.022 * s, [0.36, 0.40, 0.47, a], emission=0.08)
+            add_line_geom(scn, p_clamp0, p_clamp1, 0.028 * s, [0.88, 0.16, 0.12, a], emission=0.14)
+            add_oriented_cyl(scn, wp(0.258 * sx, 0.258 * sy, 0.036), 0.040 * s, 0.022 * s, R,
+                             [0.46, 0.50, 0.56, a], emission=0.08, specular=0.55)
+
+            # Rotor wash sweep disc + animated dark carbon 2-blade prop bar
+            p_rot = wp(0.258 * sx, 0.258 * sy, 0.064)
+            if is_spinning:
+                add_oriented_cyl(scn, p_rot, 0.178 * s, 0.004 * s, R,
+                                 [0.86, 0.93, 0.99, 0.34 * a], emission=0.22, specular=0.25)
+                ang_b = t_anim * 26.0 * spin_sign + arm_idx * 0.85 + i * 0.55
+            else:
+                ang_b = 0.78 + arm_idx * 0.65
+            bx = 0.172 * math.cos(ang_b)
+            by = 0.172 * math.sin(ang_b)
+            add_line_geom(
+                scn,
+                wp(0.258 * sx - bx, 0.258 * sy - by, 0.066),
+                wp(0.258 * sx + bx, 0.258 * sy + by, 0.066),
+                0.014 * s,
+                [0.10, 0.12, 0.16, 0.94 * a],
+                emission=0.04,
+            )
 
 
-def draw_parabolic_data_arc(
+def _eval_arc_pt(p_src: np.ndarray, p_dst: np.ndarray, arc_height: float, u: float) -> np.ndarray:
+    p = lerp_vec(p_src, p_dst, u)
+    p[2] += arc_height * 4.0 * u * (1.0 - u)
+    return p
+
+
+def draw_precision_rf_telemetry_link(
     scn,
     p_src: np.ndarray,
     p_dst: np.ndarray,
     t_anim: float,
     *,
-    arc_height: float = 54.0,
-    w_scale: float = 1.4,
-    core_rgb: tuple[float, float, float] = (1.00, 0.84, 0.26),
-    pulse_rgb: tuple[float, float, float] = (1.00, 0.96, 0.62),
+    arc_height: float = 36.0,
+    w_scale: float = 1.0,
+    core_rgb: tuple[float, float, float] = (0.30, 0.90, 1.00),
+    pulse_rgb: tuple[float, float, float] = (0.98, 0.99, 1.00),
     progress: float = 1.0,
+    n_packets: int = 5,
+    packet_speed: float = 0.52,
+    show_wavefronts: bool = True,
     show_reception_ripples: bool = True,
+    ack_progress: float = 0.0,
 ):
-    """High-visibility Apple-Keynote luminous 3D parabolic data-transmission arc + traveling light pulses!"""
-    n_seg = 28
+    """
+    Refined aerospace RF/Telemetry link visualizer (replaces thick crude arcs & giant balls):
+      1. Hair-thin precision carrier filament + delicate alternating Fresnel modulation dashes
+      2. Directional RF wavefront crescents radiating from transmitting UAV MIMO antenna
+      3. Slender tangent-aligned micro-packet bursts with tapered comet tails
+      4. Fine concentric lock-on rings & vertical signal pulse on Fire Station rooftop mast
+      5. Optional emerald-cyan bidirectional GCS ACK downlink returning to transmitter
+    """
+    prog = float(np.clip(progress, 0.0, 1.0))
+    if prog <= 0.01:
+        return
+
+    n_seg = 44
     pts = []
     for k in range(n_seg + 1):
         u = k / float(n_seg)
-        if u > progress:
+        if u > prog:
             break
-        p = lerp_vec(p_src, p_dst, u)
-        p[2] += arc_height * 4.0 * u * (1.0 - u)
-        pts.append(p)
+        pts.append(_eval_arc_pt(p_src, p_dst, arc_height, u))
     if len(pts) < 2:
-        return
+        pts.append(_eval_arc_pt(p_src, p_dst, arc_height, prog))
 
     cr, cg, cb = core_rgb
-    for k in range(len(pts) - 1):
-        # Translucent luminous outer beam + crisp glowing inner core
-        add_line_geom(scn, pts[k], pts[k + 1], 1.45 * w_scale, [cr, cg, cb, 0.24], emission=0.85)
-        add_line_geom(scn, pts[k], pts[k + 1], 0.62 * w_scale, [cr, cg, cb, 0.92], emission=1.00)
-
-    # 6 bright traveling data-packet orbs gliding steadily from source -> destination!
     pr, pg, pb = pulse_rgb
-    for kp in range(6):
-        up = (t_anim * 0.58 + kp / 6.0) % 1.0
-        if up <= progress:
-            pp = lerp_vec(p_src, p_dst, up)
-            pp[2] += arc_height * 4.0 * up * (1.0 - up)
-            add_sphere_geom(scn, pp, 2.75 * w_scale, [cr, cg, cb, 0.42], emission=0.95)
-            add_sphere_geom(scn, pp, 1.45 * w_scale, [pr, pg, pb, 0.98], emission=1.00)
 
-    # Expanding concentric reception rings around the Fire Station mast once data arrives!
-    if show_reception_ripples and progress >= 0.96:
+    # 1. Hair-thin RF carrier core + delicate dashed Fresnel modulation envelope
+    r_core = max(0.08, 0.14 * w_scale)
+    r_env = max(0.16, 0.30 * w_scale)
+    for k in range(len(pts) - 1):
+        u_mid = (k + 0.5) / float(n_seg)
+        edge_fade = 0.55 + 0.45 * math.sin(math.pi * min(1.0, u_mid))
+        add_line_geom(scn, pts[k], pts[k + 1], r_core, [cr, cg, cb, 0.80 * edge_fade], emission=0.95)
+        if k % 2 == 0:
+            add_line_geom(scn, pts[k], pts[k + 1], r_env, [cr, cg, cb, 0.16 * edge_fade], emission=0.72)
+
+    # 2. Directional RF wavefront crescents near transmitter UAV MIMO antenna
+    if show_wavefronts and len(pts) >= 3:
+        tx_dir = pts[min(3, len(pts) - 1)] - pts[0]
+        tx_len = float(np.linalg.norm(tx_dir))
+        if tx_len > 1e-4:
+            tx_dir /= tx_len
+            ref_up = np.array([0.0, 0.0, 1.0])
+            if abs(float(np.dot(tx_dir, ref_up))) > 0.92:
+                ref_up = np.array([1.0, 0.0, 0.0])
+            tx_side = np.cross(tx_dir, ref_up)
+            tx_side /= max(float(np.linalg.norm(tx_side)), 1e-6)
+            tx_up = np.cross(tx_side, tx_dir)
+            r_wf_line = max(0.08, 0.13 * w_scale)
+            for kw in range(3):
+                uw = (t_anim * 0.88 + kw / 3.0) % 1.0
+                dist_w = 5.5 + 19.0 * uw
+                rad_w = 2.8 + 7.2 * uw
+                alp_w = 0.78 * ((1.0 - uw) ** 1.35)
+                center_w = p_src + dist_w * tx_dir
+                n_arc = 10
+                for ka in range(n_arc):
+                    a0 = -0.68 + 1.36 * (ka / float(n_arc))
+                    a1 = -0.68 + 1.36 * ((ka + 1) / float(n_arc))
+                    q0 = center_w + rad_w * (math.sin(a0) * tx_side + 0.35 * (math.cos(a0) - 1.0) * tx_dir + 0.45 * math.cos(a0) * tx_up)
+                    q1 = center_w + rad_w * (math.sin(a1) * tx_side + 0.35 * (math.cos(a1) - 1.0) * tx_dir + 0.45 * math.cos(a1) * tx_up)
+                    add_line_geom(scn, q0, q1, r_wf_line, [cr, cg, cb, alp_w], emission=0.95)
+
+    # 3. Slender directional micro-packet bursts with tapered comet tails (ZERO meatballs!)
+    tail_steps = 4
+    du_step = 0.015
+    for kp in range(n_packets):
+        u_head = (t_anim * packet_speed + kp / float(n_packets)) % 1.0
+        if u_head > prog or u_head < 0.02:
+            continue
+        for ts in range(tail_steps):
+            ua = max(0.0, u_head - (ts + 1) * du_step)
+            ub = max(0.0, u_head - ts * du_step)
+            if ub - ua < 0.002:
+                continue
+            pt_a = _eval_arc_pt(p_src, p_dst, arc_height, ua)
+            pt_b = _eval_arc_pt(p_src, p_dst, arc_height, ub)
+            if ts == 0:
+                add_line_geom(scn, pt_a, pt_b, max(0.14, 0.28 * w_scale), [pr, pg, pb, 0.98], emission=1.00)
+            else:
+                frac_t = 1.0 - ts / float(tail_steps)
+                add_line_geom(scn, pt_a, pt_b, max(0.08, 0.24 * w_scale * frac_t), [cr, cg, cb, 0.82 * (frac_t ** 1.2)], emission=0.95)
+
+    # 4. Precision concentric reception lock rings + subtle vertical lock needle at GCS mast
+    if show_reception_ripples and prog >= 0.94:
+        r_ring_w = max(0.09, 0.18 * w_scale)
         for kr in range(3):
-            ur = (t_anim * 0.72 + kr / 3.0) % 1.0
-            rad = 3.0 + 17.0 * ur
-            alp = 0.85 * ((1.0 - ur) ** 1.3)
-            n_r = 24
+            ur = (t_anim * 0.78 + kr / 3.0) % 1.0
+            rad = 2.2 + 14.5 * ur
+            alp = 0.82 * ((1.0 - ur) ** 1.4)
+            n_r = 32
             for ks in range(n_r):
                 a0 = 2.0 * math.pi * ks / n_r
                 a1 = 2.0 * math.pi * (ks + 1) / n_r
-                q0 = p_dst + np.array([rad * math.cos(a0), rad * math.sin(a0), 0.5])
-                q1 = p_dst + np.array([rad * math.cos(a1), rad * math.sin(a1), 0.5])
-                add_line_geom(scn, q0, q1, 0.55 * w_scale, [cr, cg, cb, alp], emission=1.0)
+                q0 = p_dst + np.array([rad * math.cos(a0), rad * math.sin(a0), 0.6])
+                q1 = p_dst + np.array([rad * math.cos(a1), rad * math.sin(a1), 0.6])
+                add_line_geom(scn, q0, q1, r_ring_w, [cr, cg, cb, alp], emission=0.98)
+        # Fine vertical telemetry lock pulse above Fire Station mast dish
+        pulse_h = 6.0 + 6.5 * (0.5 + 0.5 * math.sin(6.5 * t_anim))
+        add_line_geom(scn, p_dst, p_dst + np.array([0.0, 0.0, pulse_h]), max(0.10, 0.16 * w_scale),
+                      [pr, pg, pb, 0.78], emission=1.0)
+
+    # 5. Bidirectional Emerald-Cyan GCS ACK Return Link (Fire Station Mast -> Transmitting UAV!)
+    ack_p = float(np.clip(ack_progress, 0.0, 1.0))
+    if ack_p > 0.02:
+        ack_h = max(12.0, arc_height - 12.0)
+        ack_col = (0.20, 0.96, 0.70)
+        n_ack = 32
+        ack_pts = []
+        for k in range(n_ack + 1):
+            u = k / float(n_ack)
+            if u > ack_p:
+                break
+            ack_pts.append(_eval_arc_pt(p_dst, p_src, ack_h, u))
+        if len(ack_pts) >= 2:
+            for k in range(len(ack_pts) - 1):
+                if k % 2 == 0:
+                    add_line_geom(scn, ack_pts[k], ack_pts[k + 1], max(0.07, 0.11 * w_scale),
+                                  [ack_col[0], ack_col[1], ack_col[2], 0.65], emission=0.92)
+            for kp in range(2):
+                uh = (t_anim * 0.68 + kp * 0.50) % 1.0
+                if uh <= ack_p and uh > 0.03:
+                    pt_a = _eval_arc_pt(p_dst, p_src, ack_h, max(0.0, uh - 0.022))
+                    pt_b = _eval_arc_pt(p_dst, p_src, ack_h, uh)
+                    add_line_geom(scn, pt_a, pt_b, max(0.12, 0.24 * w_scale), [0.85, 1.00, 0.94, 0.98], emission=1.0)
 
 
 def draw_planning_basis_3d(
@@ -569,6 +858,7 @@ def draw_ground_orchestration_and_swarm_3d(
     show_backhaul_arc: bool,
     backhaul_progress: float,
     backhaul_multi: bool,
+    backhaul_ack: float,
     show_planning_basis: bool,
     planning_basis_reveal: float,
     show_orchestration: bool,
@@ -601,25 +891,37 @@ def draw_ground_orchestration_and_swarm_3d(
             for k in range(n_f):
                 add_line_geom(scn, fpts[k], fpts[k + 1], 0.48 * w_scale, [c[0], c[1], c[2], 0.58], emission=0.68)
 
-    # 2. Luminous Parabolic 3D Data-Transmission Arc (UAV -> Fire Station Mast!)
+    # 2. Precision Aerospace RF Telemetry & Multi-Hop Ad-Hoc Mesh Relay (UAV -> Fire Station Rooftop Mast)
     if show_backhaul_arc and len(active_uavs) > 0:
-        if backhaul_multi and len(active_uavs) >= 2:
-            # Final Swarm Data Return: Relay UAV-3 & Scout UAV-0 beaming crisp cyan/gold arcs to Fire Station!
-            draw_parabolic_data_arc(
-                scn, positions[3], gcs_mast_pt, t_anim, arc_height=46.0, w_scale=w_scale,
-                core_rgb=(0.24, 0.92, 1.00), pulse_rgb=(0.82, 0.99, 1.00),
-                progress=backhaul_progress, show_reception_ripples=True,
-            )
-            draw_parabolic_data_arc(
-                scn, positions[0], gcs_mast_pt, t_anim + 0.45, arc_height=34.0, w_scale=w_scale * 0.85,
-                core_rgb=(1.00, 0.84, 0.28), pulse_rgb=(1.00, 0.97, 0.72),
-                progress=backhaul_progress, show_reception_ripples=False,
+        if backhaul_multi and len(active_uavs) >= 4:
+            # Shot 8 — Authentic Multi-Hop Mountain Ad-Hoc Mesh Relay:
+            #   Hop 1: UAV-0, UAV-1, UAV-2 funnel perimeter telemetry up to high-altitude Relay UAV-3 (+74 m AGL)
+            #   Hop 2: Relay UAV-3 clears the ridge and beams high-bandwidth GeoJSON downlink to Fire Station Mast!
+            hop1_prog = min(1.0, backhaul_progress * 1.45)
+            hop2_prog = smoothstep((backhaul_progress - 0.18) / 0.82)
+            for idx_src, ui in enumerate((0, 1, 2)):
+                draw_precision_rf_telemetry_link(
+                    scn, positions[ui], positions[3], t_anim + 0.22 * idx_src,
+                    arc_height=9.0, w_scale=w_scale * 0.74,
+                    core_rgb=(0.30, 0.90, 1.00), pulse_rgb=(0.94, 0.99, 1.00),
+                    progress=hop1_prog, n_packets=3, packet_speed=0.72,
+                    show_wavefronts=False, show_reception_ripples=False, ack_progress=0.0,
+                )
+            draw_precision_rf_telemetry_link(
+                scn, positions[3], gcs_mast_pt, t_anim,
+                arc_height=34.0, w_scale=w_scale * 0.96,
+                core_rgb=(0.24, 0.94, 0.88), pulse_rgb=(0.98, 1.00, 1.00),
+                progress=hop2_prog, n_packets=5, packet_speed=0.56,
+                show_wavefronts=True, show_reception_ripples=True, ack_progress=backhaul_ack,
             )
         else:
-            draw_parabolic_data_arc(
-                scn, positions[0], gcs_mast_pt, t_anim, arc_height=56.0, w_scale=w_scale * 1.10,
-                core_rgb=(1.00, 0.82, 0.22), pulse_rgb=(1.00, 0.97, 0.68),
-                progress=backhaul_progress, show_reception_ripples=True,
+            # Shot 4 — Scout UAV-0 -> Fire Station Rooftop GCS Bidirectional Alert & ACK Handshake
+            draw_precision_rf_telemetry_link(
+                scn, positions[0], gcs_mast_pt, t_anim,
+                arc_height=38.0, w_scale=w_scale * 0.98,
+                core_rgb=(0.98, 0.78, 0.26), pulse_rgb=(1.00, 0.98, 0.86),
+                progress=backhaul_progress, n_packets=5, packet_speed=0.50,
+                show_wavefronts=True, show_reception_ripples=True, ack_progress=backhaul_ack,
             )
 
     # 3. Shot 5A — Path Planning Basis Overlays (DEM contours, Wind Arrows, Fire Spread Forecast!)
@@ -635,7 +937,7 @@ def draw_ground_orchestration_and_swarm_3d(
             a1 = 2.0 * math.pi * (ks + 1) / 24.0
             q0 = sp_c + np.array([14.0 * math.cos(a0), 14.0 * math.sin(a0), 0.0])
             q1 = sp_c + np.array([14.0 * math.cos(a1), 14.0 * math.sin(a1), 0.0])
-            add_line_geom(scn, q0, q1, 0.60 * w_scale, [0.20, 0.88, 1.00, 0.85], emission=0.90)
+            add_line_geom(scn, q0, q1, 0.52 * w_scale, [0.20, 0.88, 1.00, 0.85], emission=0.90)
 
         for i, pts in orchestration_paths.items():
             uf = unroll_per_uav.get(i, 0.0)
@@ -646,29 +948,42 @@ def draw_ground_orchestration_and_swarm_3d(
             f_end = uf * n_tot
             max_seg = min(n_tot, int(math.floor(f_end)))
             for k in range(max_seg):
-                add_line_geom(scn, pts[k], pts[k + 1], 0.90 * w_scale, [c[0], c[1], c[2], 0.24], emission=0.68)
-                add_line_geom(scn, pts[k], pts[k + 1], 0.44 * w_scale, [c[0], c[1], c[2], 0.96], emission=0.84)
+                add_line_geom(scn, pts[k], pts[k + 1], 0.72 * w_scale, [c[0], c[1], c[2], 0.22], emission=0.68)
+                add_line_geom(scn, pts[k], pts[k + 1], 0.34 * w_scale, [c[0], c[1], c[2], 0.96], emission=0.84)
             frac = f_end - max_seg
             if max_seg < n_tot and frac > 0.01:
                 p_head = lerp_vec(pts[max_seg], pts[max_seg + 1], frac)
-                add_line_geom(scn, pts[max_seg], p_head, 0.90 * w_scale, [c[0], c[1], c[2], 0.28], emission=0.68)
-                add_line_geom(scn, pts[max_seg], p_head, 0.44 * w_scale, [1.0, 1.0, 1.0, 0.96], emission=0.95)
+                add_line_geom(scn, pts[max_seg], p_head, 0.72 * w_scale, [c[0], c[1], c[2], 0.26], emission=0.68)
+                add_line_geom(scn, pts[max_seg], p_head, 0.34 * w_scale, [1.0, 1.0, 1.0, 0.96], emission=0.95)
             else:
                 p_head = pts[-1]
 
-            # Clean glowing waypoint beacon at leading tip or final assigned sector!
-            add_sphere_geom(scn, p_head, 2.2 * w_scale, [c[0], c[1], c[2], 0.42], emission=0.90)
-            add_sphere_geom(scn, p_head, 1.15 * w_scale, [c[0], c[1], c[2], 0.98], emission=0.98)
+            # Sleek thin circular sector target ring at waypoint head (replaces chunky sphere!)
+            r_tgt = 3.4 * w_scale
+            for ks in range(16):
+                a0 = 2.0 * math.pi * ks / 16.0
+                a1 = 2.0 * math.pi * (ks + 1) / 16.0
+                add_line_geom(
+                    scn,
+                    p_head + np.array([r_tgt * math.cos(a0), r_tgt * math.sin(a0), 0.0]),
+                    p_head + np.array([r_tgt * math.cos(a1), r_tgt * math.sin(a1), 0.0]),
+                    0.26 * w_scale,
+                    [c[0], c[1], c[2], 0.94],
+                    emission=0.95,
+                )
 
-    # 5. Clean 4-Node Perimeter Ad-Hoc Mesh Ring (4 outer links: 0-1-3-2-0, ZERO criss-crossing diagonals!)
+    # 5. Clean 4-Node Perimeter Ad-Hoc Mesh Ring (hair-thin dashed links + slender micro-packet bursts!)
     if show_mesh_comms and len(active_uavs) >= 2:
         ring_pairs = [(0, 1), (1, 3), (3, 2), (2, 0)] if len(active_uavs) == 4 else [(active_uavs[k], active_uavs[(k + 1) % len(active_uavs)]) for k in range(len(active_uavs))]
         for idx_p, (i, j) in enumerate(ring_pairs):
             p1, p2 = positions[i], positions[j]
             if float(np.linalg.norm(p1 - p2)) < 420.0:
-                add_line_geom(scn, p1, p2, 0.34 * w_scale, [0.22, 0.92, 1.00, 0.52], emission=0.88)
-                uf = (t_anim * 0.85 + 0.25 * idx_p) % 1.0
-                add_sphere_geom(scn, lerp_vec(p1, p2, uf), 1.35 * w_scale, [0.40, 1.00, 0.98, 0.96], emission=1.0)
+                add_line_geom(scn, p1, p2, max(0.09, 0.16 * w_scale), [0.24, 0.92, 1.00, 0.56], emission=0.88)
+                for kp in range(2):
+                    uf = (t_anim * 0.72 + 0.25 * idx_p + 0.50 * kp) % 1.0
+                    pa = lerp_vec(p1, p2, max(0.0, uf - 0.045))
+                    pb = lerp_vec(p1, p2, uf)
+                    add_line_geom(scn, pa, pb, max(0.14, 0.26 * w_scale), [0.84, 1.00, 1.00, 0.96], emission=1.0)
 
 
 def draw_fsd_water_jets_1to1(scn, dem: ClearWaterBayDEM, t_anim: float, truck_positions: list[np.ndarray], fire_center: np.ndarray, jet_power: float):
@@ -1176,6 +1491,100 @@ def compose_product_fpv_frame(
     return np.asarray(im, dtype=np.uint8)
 
 
+def draw_telemetry_handshake_hud(
+    im: Image.Image,
+    *,
+    mode: str,  # "ALERT_UPLINK" | "MULTIHOP_RELAY"
+    progress_u: float,
+    t_anim: float,
+    alpha: float,
+    fonts: dict,
+    geo_wgs84: tuple[float, float, float] | None = None,
+):
+    """
+    Compact Apple-glass 4-stage RF Telemetry & Handshake Protocol Strip (Bottom-Right).
+    Visualizes exact live signal stages synchronized with the 3D RF link & GCS mast lock.
+    """
+    if alpha <= 0.02:
+        return
+    u = float(np.clip(progress_u, 0.0, 1.0))
+    a255 = int(255 * alpha)
+
+    if mode == "ALERT_UPLINK":
+        accent = (255, 198, 62)
+        hdr = "RF TELEMETRY HANDSHAKE  ·  5.8 GHz MESH / 4G"
+        badge = "ACK OK" if u >= 0.70 else ("GCS LOCK" if u >= 0.36 else "UPLINKING")
+        badge_col = (56, 236, 168) if u >= 0.70 else ((92, 224, 255) if u >= 0.36 else (255, 198, 62))
+        coord_lbl = f"{geo_wgs84[0]:.2f}°N {geo_wgs84[1]:.2f}°E" if geo_wgs84 else "22.30°N 114.29°E"
+        stages = [
+            ("EO+LWIR", "ΔT +354°C", 0.04, (255, 134, 68)),
+            ("RAY-DEM", coord_lbl, 0.16, (92, 224, 255)),
+            ("UPLINK", "4.2 KB · 18 ms", 0.34, (255, 204, 72)),
+            ("GCS ACK", "SWARM READY", 0.62, (56, 236, 168)),
+        ]
+    else:
+        accent = (56, 224, 238)
+        hdr = "MULTI-HOP AD-HOC MESH RELAY  ·  4-UAV -> HK FSD"
+        badge = "DISPATCHED" if u >= 0.68 else ("RELAYING" if u >= 0.25 else "MESH SYNC")
+        badge_col = (255, 108, 86) if u >= 0.68 else (56, 232, 224)
+        stages = [
+            ("4-UAV MESH", "360° Thermal", 0.04, (64, 212, 255)),
+            ("UAV-3 RELAY", "+74 m LOS", 0.20, (176, 118, 255)),
+            ("GCS GEOJSON", "220° SW Vec", 0.44, (56, 236, 178)),
+            ("HK FSD", "2x PUMPS GO", 0.68, (255, 104, 84)),
+        ]
+
+    cw, ch = 536, 98
+    x0, y0 = WIDTH - cw - 28, HEIGHT - ch - 26
+    ar, ag, ab = accent
+    draw_frosted_panel(
+        im, (x0, y0, x0 + cw, y0 + ch), radius=14,
+        tint=(10, 15, 24, int(190 * alpha)), border=(ar, ag, ab, int(145 * alpha)), blur_radius=14,
+    )
+
+    ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+
+    # Header + live protocol state pill
+    d.text((x0 + 16, y0 + 11), hdr, fill=(214, 232, 248, a255), font=fonts["mono_sm"])
+    br, bg, bb_c = badge_col
+    tb = d.textbbox((0, 0), badge, font=fonts["mono_sm"])
+    bw = tb[2] - tb[0]
+    bx = x0 + cw - bw - 30
+    d.rounded_rectangle([bx, y0 + 8, bx + bw + 16, y0 + 26], radius=9,
+                        fill=(br, bg, bb_c, int(44 * alpha)), outline=(br, bg, bb_c, int(220 * alpha)), width=1)
+    d.text((bx + 8, y0 + 10), badge, fill=(248, 253, 255, a255), font=fonts["mono_sm"])
+
+    # Horizontal signal rail connecting 4 stage nodes
+    node_xs = [x0 + 68 + k * 133 for k in range(4)]
+    rail_y = y0 + 44
+    d.line([(node_xs[0], rail_y), (node_xs[-1], rail_y)], fill=(255, 255, 255, int(46 * alpha)), width=2)
+    rail_u = float(np.clip(u / 0.80, 0.0, 1.0))
+    rail_end_x = int(lerp(node_xs[0], node_xs[-1], rail_u))
+    if rail_end_x > node_xs[0] + 2:
+        d.line([(node_xs[0], rail_y), (rail_end_x, rail_y)], fill=(ar, ag, ab, int(230 * alpha)), width=3)
+        # Animated traveling micro-pulse along active rail
+        pulse_x = int(lerp(node_xs[0], rail_end_x, (t_anim * 0.95) % 1.0))
+        d.ellipse([pulse_x - 4, rail_y - 4, pulse_x + 4, rail_y + 4], fill=(255, 255, 255, a255))
+
+    for (title_s, sub_s, thr_u, scol), nx in zip(stages, node_xs):
+        active = u >= thr_u
+        sr, sg, sb = scol if active else (112, 130, 152)
+        if active:
+            d.ellipse([nx - 8, rail_y - 8, nx + 8, rail_y + 8], fill=(sr, sg, sb, int(52 * alpha)))
+        d.ellipse([nx - 5, rail_y - 5, nx + 5, rail_y + 5],
+                  fill=(sr, sg, sb, a255), outline=(255, 255, 255, int((230 if active else 90) * alpha)), width=1)
+        tb1 = d.textbbox((0, 0), title_s, font=fonts["mono_sm"])
+        tb2 = d.textbbox((0, 0), sub_s, font=fonts["mono_sm"])
+        tw1, tw2 = tb1[2] - tb1[0], tb2[2] - tb2[0]
+        d.text((nx - tw1 // 2, rail_y + 12), title_s,
+               fill=(248, 252, 255, a255) if active else (142, 162, 184, int(190 * alpha)), font=fonts["mono_sm"])
+        d.text((nx - tw2 // 2, rail_y + 29), sub_s,
+               fill=(sr, sg, sb, int(240 * alpha)) if active else (118, 136, 158, int(165 * alpha)), font=fonts["mono_sm"])
+
+    im.paste(Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB"))
+
+
 def compose_apple_outro_overlay(rgb: np.ndarray, u_fade: float, fonts: dict) -> np.ndarray:
     u = smootherstep(u_fade)
     h, w = rgb.shape[:2]
@@ -1198,41 +1607,13 @@ def compose_apple_outro_overlay(rgb: np.ndarray, u_fade: float, fonts: dict) -> 
     return np.asarray(Image.alpha_composite(im, ov).convert("RGB"), dtype=np.uint8)
 
 
-def blend_match_cut(studio_frame: np.ndarray, cwb_frame: np.ndarray, u: float) -> np.ndarray:
-    u_s = smootherstep(u)
-    h, w = studio_frame.shape[:2]
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    dist = np.hypot((xx - 0.50 * w) / (0.52 * w), (yy - 0.56 * h) / (0.52 * h))
-    ring_front = 1.95 * u_s
-    iris_w = np.clip((ring_front - dist) / 0.28 + 0.5, 0.0, 1.0)
-    mix = np.clip(0.50 * iris_w + 0.50 * smoothstep(min(1.0, u * 1.45)), 0.0, 1.0)
-    out = studio_frame.astype(np.float32) * (1.0 - mix[..., None]) + cwb_frame.astype(np.float32) * mix[..., None]
-    rim = np.exp(-((dist - ring_front) / 0.08) ** 2) * math.sin(math.pi * u_s) * 0.22
-    out += rim[..., None] * np.array([150.0, 225.0, 255.0], dtype=np.float32)
-    return np.clip(out, 0, 255).astype(np.uint8)
-
-
 # ---------------------------------------------------------------------------
-# Main Apple-Keynote Product Film Simulation & Rendering Pipeline
+# Main Standalone 1:1 Clear Water Bay Mission Demonstration Pipeline
 # ---------------------------------------------------------------------------
 def run_cwb_cinema(proof_only: bool = False):
     t_start_wall = time.time()
     out_dir = _THIS_DIR / "outputs"
     out_dir.mkdir(parents=True, exist_ok=True)
-
-    exploded_mp4 = out_dir / "mujoco_uav_exploded_breakdown.mp4"
-    if not exploded_mp4.exists():
-        raise FileNotFoundError(f"Missing original exploded breakdown video: {exploded_mp4}")
-
-    reader_exp = imageio.get_reader(exploded_mp4)
-    exp_frames_count = 0
-    last_studio_frame = None
-    for fr in reader_exp:
-        last_studio_frame = fr
-        exp_frames_count += 1
-    reader_exp.close()
-    t_exploded_dur = exp_frames_count / float(FPS)
-    print(f"Loaded original exploded video: {exp_frames_count} frames ({t_exploded_dur:.2f}s)")
 
     dem = ClearWaterBayDEM(_THIS_DIR / "cwb_data")
     model = mujoco.MjModel.from_xml_path(str(_THIS_DIR / "models" / "cwb_cinema_scene.xml"))
@@ -1272,25 +1653,25 @@ def run_cwb_cinema(proof_only: bool = False):
     substeps_per_frame = max(1, int(round((1.0 / FPS) / dt)))
 
     # -----------------------------------------------------------------------
-    # PRODUCT-FILM MASTER TIMELINE (65.0 s Part 2 + 27.6 s Part 1 = 92.6 s!)
+    # STANDALONE 1:1 CLEAR WATER BAY MISSION DEMO TIMELINE (65.0 s, NO INTRO!)
     # Calm, Deliberate Camera Moves + 3 Structured PAUSE / THINKING Beats!
     # -----------------------------------------------------------------------
-    T_MATCH_END       = 1.4    # Shot 1a: Pixel-locked match-cut onto Fire Station Rooftop Pad #0
+    T_ROOF_HERO_END   = 1.4    # Shot 1a: Direct 1:1 Fire Station Rooftop Pad #0 Hero Reveal & Spool-Up
     T_SCOUT_LAUNCH    = 1.6    # Scout UAV-0 lifts off gracefully from rooftop!
     T_MACRO_END       = 5.6    # Shot 1b: Single smooth exponential pull-back -> 1.66 km Clear Water Bay!
     T_FPV1_START      = 9.2    # Shot 2 (5.6-9.2s): Calm zoom onto Scout UAV-0 -> Cut to Shot 3 FPV!
     T_FPV1_PAUSE      = 11.6   # Shot 3a (9.2-11.6s): Live FPV fire lock -> 3b PAUSE (11.6-14.4s = 2.8s hold!)
-    T_DATA_RETURN1    = 14.4   # Shot 4 (14.4-19.2s): Locked wide angle -> Parabolic golden data arc to Fire Station!
+    T_DATA_RETURN1    = 14.4   # Shot 4 (14.4-19.2s): Locked wide angle -> Precision RF Uplink, Mast Lock & GCS ACK!
     T_PLAN_BASIS      = 19.2   # Shot 5A (19.2-24.0s): Locked bird's-eye overview -> Planning BASIS (PAUSED!)
     T_PLAN_FEATURES   = 24.0   # Shot 5B (24.0-31.2s): Same locked overview -> 3D Routes unroll (24-27.4) + PAUSE (27.4-31.2)!
     T_SWARM_LAUNCH    = 31.2   # Shot 6a (31.2-35.6s): Wide angle Fire Station rooftop 3-UAV synchronized launch!
     T_SWARM_WIDE      = 35.6   # Shot 6b (35.6-39.6s): Wide angle 4-UAV convergence & Ad-Hoc Mesh comms!
     T_FPV2_TRACK      = 39.6   # Shot 7 (39.6-46.6s): Direct cut -> Single-UAV FPV wildfire tracking!
-    T_FINAL_RETURN    = 46.6   # Shot 8 (46.6-53.6s): Locked wide angle -> Final Data Return + 2x HK FSD Trucks Entering!
+    T_FINAL_RETURN    = 46.6   # Shot 8 (46.6-53.6s): Locked wide angle -> Multi-Hop Relay + 2x HK FSD Trucks Entering!
     T_SUPPRESS_SHOT   = 53.6   # Shot 9a (53.6-59.8s): Calm medium-wide suppression -> Fire completely disappears!
     T_WATER_START     = 53.8
     T_WATER_STOP      = 58.1
-    T_FINALE_PULLBACK = 59.8   # Shot 9b (59.8-65.0s): Peaceful fire-free Clear Water Bay pullback + Apple Keynote Outro!
+    T_FINALE_PULLBACK = 59.8   # Shot 9b (59.8-65.0s): Peaceful fire-free Clear Water Bay pullback + Clean Outro!
     TOTAL_VIDEO_T     = 65.0
     total_frames      = int(round(TOTAL_VIDEO_T * FPS))
 
@@ -1327,30 +1708,30 @@ def run_cwb_cinema(proof_only: bool = False):
     sim_t = 0.0
     physics_step = 0
 
-    # 12-Panel (3x4) Director Storyboard covering EVERY single product-film beat!
+    # 12-Panel (3x4) Director Storyboard covering EVERY single mission-demo beat!
     proof_targets = [
-        ("01_matchcut_roof",       0.75, "1. Match-Cut -> Fire Station Rooftop"),
+        ("01_rooftop_pad",         1.05, "1. Clear Water Bay Rooftop Launch Pad"),
         ("02_macro_reveal",        4.80, "2. 1:1 Clear Water Bay Macro Reveal"),
-        ("03_forest_patrol",       7.80, "3. Scout UAV-0 Canopy Patrol Focus"),
+        ("03_forest_patrol",       8.10, "3. Scout UAV-0 Canopy Patrol Focus"),
         ("04_fpv_fire_pause",     12.80, "4. Single FPV Fire Lock [PAUSED]"),
-        ("05_wide_data_return",   16.80, "5. Wide Angle: Parabolic Data Return"),
+        ("05_wide_data_return",   18.10, "5. RF Alert Uplink & GCS Handshake"),
         ("06_plan_basis_pause",   21.60, "6. Path Planning: Basis [PAUSED]"),
         ("07_plan_routes_pause",  28.80, "7. Path Planning: 3D Features [PAUSED]"),
-        ("08_wide_rooftop_launch",33.20, "8. Wide Angle: Swarm Rooftop Launch"),
+        ("08_wide_rooftop_launch",32.85, "8. Wide Angle: 3-UAV Rooftop Launch"),
         ("09_swarm_mesh_wide",    38.00, "9. Wide Angle: 4-UAV Ad-Hoc Mesh"),
         ("10_fpv_tracking",       43.20, "10. Direct Cut: Single-UAV FPV Track"),
-        ("11_wide_return_trucks", 51.40, "11. Wide Angle: Return & FSD Arrival"),
+        ("11_wide_return_trucks", 49.40, "11. Multi-Hop Relay & HK FSD Dispatch"),
         ("12_extinguished",       59.20, "12. Suppression -> Fire Vanishes (0%)"),
     ]
     proof_frames: dict[str, tuple[float, np.ndarray]] = {}
     proof_ts = [pt[1] for pt in proof_targets]
 
-    cwb_mp4 = out_dir / "cwb_cinema_part2.mp4"
+    final_mp4 = out_dir / "ROSE5770_ClearWaterBay_Mission_Demo.mp4"
     writer = None
     if not proof_only:
         writer = imageio.get_writer(
-            cwb_mp4, fps=FPS, codec="libx264",
-            output_params=["-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "faststart"],
+            final_mp4, fps=FPS, codec="libx264",
+            output_params=["-crf", "21", "-pix_fmt", "yuv420p", "-movflags", "faststart"],
         )
 
     slot_offsets = [0.0, math.radians(78.0), math.radians(-78.0), math.radians(175.0)]
@@ -1478,7 +1859,7 @@ def run_cwb_cinema(proof_only: bool = False):
                             data.qpos[q_adr + 3:q_adr + 7] = np.array([1.0, 0.0, 0.0, 0.0])
                             data.qvel[v_adr:v_adr + 6] = 0.0
                             data.ctrl[6 * i:6 * i + 6] = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.20])
-                            rpm_u = smoothstep((vt - 0.85) / 0.75) if (i == 0 and vt >= 0.85) else 0.0
+                            rpm_u = smoothstep((vt - 0.25) / 0.85) if (i == 0 and vt >= 0.25) else 0.0
                             if rpm_u > 0.0:
                                 for s_i, tag in enumerate(("fl", "fr", "rl", "rr")):
                                     sign = 1.0 if s_i in (0, 3) else -1.0
@@ -1578,11 +1959,12 @@ def run_cwb_cinema(proof_only: bool = False):
             suppression = smoothstep((vt - (T_WATER_START + 0.3)) / 3.9) if vt > T_WATER_START + 0.3 else 0.0
             f_center, fa, fb = cwb_fire_ellipse_m(t_fire)
             f_gnd_z = dem.eval_z(float(f_center[0]), float(f_center[1]))
-            positions, vels = [], []
+            positions, vels, quats = [], [], []
             for i in range(4):
-                p, v, _, _ = get_uav_state(model, data, i)
+                p, v, q, _ = get_uav_state(model, data, i)
                 positions.append(p)
                 vels.append(v)
+                quats.append(q)
             swarm_launched = (vt >= T_SWARM_LAUNCH)
             active_uavs = [0, 1, 2, 3] if swarm_launched else ([0] if vt >= T_SCOUT_LAUNCH else [])
             orchestration_paths = {ui: build_corridor_3d(ui, f_center, fa, fb, orbit_phi, n_pts=24) for ui in (1, 2, 3)}
@@ -1616,7 +1998,7 @@ def run_cwb_cinema(proof_only: bool = False):
             cam_fpv.azimuth = math.degrees(az_cam)
             cam_fpv.elevation = math.degrees(el_cam)
 
-            t_global = t_exploded_dur + vt
+            t_global = vt
             burn_area_m2 = math.pi * fa * fb * 0.85
             perim_len_m = math.pi * (3 * (fa + fb) - math.sqrt((3 * fa + fb) * (fa + 3 * fb))) * 1.15
 
@@ -1638,12 +2020,15 @@ def run_cwb_cinema(proof_only: bool = False):
                     if in_fpv2_track:
                         draw_ground_orchestration_and_swarm_3d(
                             r_main.scene, dem, sim_t, t_fire, positions, active_uavs, [[] for _ in range(4)], {}, {},
-                            show_backhaul_arc=False, backhaul_progress=0.0, backhaul_multi=False,
+                            show_backhaul_arc=False, backhaul_progress=0.0, backhaul_multi=False, backhaul_ack=0.0,
                             show_planning_basis=False, planning_basis_reveal=0.0,
                             show_orchestration=False, show_alt_pins=False, show_mesh_comms=True,
                             show_fov_cones=False, cam_dist=115.0,
                         )
-                        draw_uav_tactical_beacons(r_main.scene, positions, [1, 2, 3], cam_dist=125.0)
+                        draw_overview_3d_uav_models(
+                            r_main.scene, positions, quats, active_uavs, [1, 2, 3],
+                            cam_orig, sim_t, roof_z, fovy_deg=FOVY_FPV,
+                        )
                     eo_raw = r_main.render().copy()
                     fh, fw = eo_raw.shape[:2]
 
@@ -1764,6 +2149,8 @@ def run_cwb_cinema(proof_only: bool = False):
                 show_backhaul = False
                 backhaul_prog = 0.0
                 backhaul_multi = False
+                backhaul_ack = 0.0
+                telemetry_hud_cfg = None
                 show_plan_basis = False
                 plan_basis_rev = 0.0
                 show_orch = False
@@ -1783,20 +2170,23 @@ def run_cwb_cinema(proof_only: bool = False):
                 macro_look = np.array([100.0, 275.0, 140.0])
                 macro_dist, macro_el, macro_az = 435.0, -28.0, -124.0
 
-                if vt < T_MATCH_END:
-                    # Shot 1a: Pixel-locked 1:1 Match-Cut onto Fire Station Rooftop Pad #0
+                if vt < T_ROOF_HERO_END:
+                    # Shot 1a: Direct 1:1 Clear Water Bay Fire Station Rooftop Pad #0 Hero Reveal (NO studio match-cut!)
+                    u1a = smootherstep(vt / T_ROOF_HERO_END)
                     model.vis.global_.fovy = FOVY_STUDIO
                     cam_w.lookat[:] = mc_look
-                    cam_w.distance, cam_w.elevation, cam_w.azimuth = mc_dist, mc_el, mc_az
-                    dof_focus, dof_str = mc_dist, 0.68
-                    hud_alpha = smoothstep((vt - 0.85) / 0.55)
+                    cam_w.distance = lerp(1.18, mc_dist, u1a)
+                    cam_w.elevation = lerp(-19.5, mc_el, u1a)
+                    cam_w.azimuth = lerp_angle_deg(-144.0, mc_az, u1a)
+                    dof_focus, dof_str = cam_w.distance, 0.58
+                    hud_alpha = smoothstep((vt - 0.28) / 0.45)
                     eyebrow_txt, eyebrow_acc = "01 · CLEAR WATER BAY · 1:1 SCALE", (56, 208, 255)
                     cap_title = "Clear Water Bay Fire Station"
-                    cap_sub = "1:1 Rooftop UAV Operations Deck"
+                    cap_sub = "1:1 Rooftop UAV Operations Deck · Scout UAV-0 Spool-Up"
 
                 elif vt < T_MACRO_END:
                     # Shot 1b: ONE silky exponential crane pull-back revealing 1.66 km Clear Water Bay!
-                    u_m = smootherstep((vt - T_MATCH_END) / (T_MACRO_END - T_MATCH_END))
+                    u_m = smootherstep((vt - T_ROOF_HERO_END) / (T_MACRO_END - T_ROOF_HERO_END))
                     model.vis.global_.fovy = lerp(FOVY_STUDIO, FOVY_WIDE, u_m)
                     cam_w.lookat[:] = lerp_vec(mc_look, macro_look, u_m)
                     cam_w.distance = lerp_log(mc_dist, macro_dist, u_m)
@@ -1810,10 +2200,11 @@ def run_cwb_cinema(proof_only: bool = False):
                 elif vt < T_FPV1_START:
                     # Shot 2: ONE smooth, calm zoom-in focusing onto Scout UAV-0 skimming dense forest canopy!
                     uz = smootherstep((vt - T_MACRO_END) / (T_FPV1_START - T_MACRO_END))
+                    uz_look = smoothstep(min(1.0, (vt - T_MACRO_END) / 2.2))
                     model.vis.global_.fovy = FOVY_WIDE
-                    cam_w.lookat[:] = lerp_vec(macro_look, positions[0], uz)
-                    cam_w.distance = lerp_log(macro_dist, 26.0, uz)
-                    cam_w.elevation = lerp(macro_el, -20.0, uz)
+                    cam_w.lookat[:] = lerp_vec(macro_look, positions[0], uz_look)
+                    cam_w.distance = lerp_log(macro_dist, 24.0, uz)
+                    cam_w.elevation = lerp(macro_el, -19.0, uz)
                     cam_w.azimuth = lerp_angle_deg(macro_az, -134.0, uz)
                     show_fov = False
                     show_trails = False
@@ -1822,8 +2213,7 @@ def run_cwb_cinema(proof_only: bool = False):
                     cap_sub = "65 cm Carbon Airframe · 45 m EO/LWIR Sensor Swath"
 
                 elif vt < T_PLAN_BASIS:
-                    # Shot 4 (14.4 - 19.2 s): LOCKED FRONT-LIT WIDE THIRD-PERSON ANGLE — Alert Data Return!
-                    # Camera stays rock-steady (only 1.5° cinema breath!) — NEVER chases the data beam!
+                    # Shot 4 (14.4 - 19.2 s): LOCKED WIDE ANGLE — Precision RF Alert Uplink, Mast Lock & GCS ACK!
                     u4 = (vt - T_DATA_RETURN1) / (T_PLAN_BASIS - T_DATA_RETURN1)
                     model.vis.global_.fovy = FOVY_WIDE
                     cam_w.lookat[:] = np.array([112.0, 305.0, 126.0])
@@ -1831,10 +2221,15 @@ def run_cwb_cinema(proof_only: bool = False):
                     cam_w.elevation = -28.0
                     cam_w.azimuth = 123.5 + 1.5 * smoothstep(u4)
                     show_backhaul = True
-                    backhaul_prog = smoothstep(u4 / 0.36)
-                    eyebrow_txt, eyebrow_acc = "03 · REAL-TIME DATA RETURN", (255, 198, 62)
+                    backhaul_prog = smoothstep(u4 / 0.34)
+                    backhaul_ack = smoothstep((u4 - 0.54) / 0.34) if u4 >= 0.54 else 0.0
+                    telemetry_hud_cfg = dict(
+                        mode="ALERT_UPLINK", progress_u=u4, t_anim=vt,
+                        alpha=smoothstep(u4 / 0.14), geo_wgs84=geo_wgs84,
+                    )
+                    eyebrow_txt, eyebrow_acc = "03 · RF TELEMETRY HANDSHAKE", (255, 198, 62)
                     cap_title = "Alert Transmitted to Ground Command"
-                    cap_sub = "GPS Coordinates & Thermal Telemetry -> Fire Station Rooftop GCS"
+                    cap_sub = "Ray-DEM WGS-84 & Thermal Packet -> Fire Station GCS ACK"
 
                 elif vt < T_PLAN_FEATURES:
                     # Shot 5A (19.2 - 24.0 s): LOCKED HIGH-ANGLE OVERVIEW — Path Planning BASIS [PAUSED!]
@@ -1895,16 +2290,16 @@ def run_cwb_cinema(proof_only: bool = False):
                     )
 
                 elif vt < T_SWARM_WIDE:
-                    # Shot 6a (31.2 - 35.6 s): PURE CINEMA WIDE ANGLE — Synchronized 3-UAV Rooftop Takeoff (ZERO line clutter!)
+                    # Shot 6a (31.2 - 35.6 s): PURE CINEMA WIDE ANGLE — Synchronized 3-UAV Rooftop Takeoff (all 3 in frame!)
                     u6a = smootherstep((vt - T_SWARM_LAUNCH) / (T_SWARM_WIDE - T_SWARM_LAUNCH))
                     model.vis.global_.fovy = FOVY_WIDE
                     cam_w.lookat[:] = lerp_vec(
-                        np.array([float(START_POINT_XY[0]) - 3.0, float(START_POINT_XY[1]) + 1.0, roof_z + 6.5]),
-                        np.array([float(START_POINT_XY[0]) - 32.0, float(START_POINT_XY[1]) - 16.0, roof_z + 24.0]),
+                        np.array([float(START_POINT_XY[0]) - 6.0, float(START_POINT_XY[1]) + 2.0, roof_z + 10.5]),
+                        np.array([float(START_POINT_XY[0]) - 42.0, float(START_POINT_XY[1]) - 18.0, roof_z + 36.0]),
                         u6a,
                     )
-                    cam_w.distance = lerp(42.0, 88.0, u6a)
-                    cam_w.elevation = lerp(-23.0, -26.0, u6a)
+                    cam_w.distance = lerp(52.0, 124.0, u6a)
+                    cam_w.elevation = lerp(-24.0, -27.5, u6a)
                     cam_w.azimuth = lerp_angle_deg(134.0, 126.0, u6a)
                     show_orch = False
                     show_mesh = False
@@ -1914,13 +2309,13 @@ def run_cwb_cinema(proof_only: bool = False):
                     cap_sub = "3 Swarm UAVs Launching from Clear Water Bay Fire Station"
 
                 elif vt < T_FPV2_TRACK:
-                    # Shot 6b (35.6 - 39.6 s): CLEAN FRONT-LIT WIDE ANGLE — 4-UAV Diamond Ad-Hoc Mesh (ZERO cobwebs!)
+                    # Shot 6b (35.6 - 39.6 s): CLEAN FRONT-LIT WIDE ANGLE — All 4 3D UAVs & Complete Ad-Hoc Mesh Ring!
                     u6b = smoothstep((vt - T_SWARM_WIDE) / (T_FPV2_TRACK - T_SWARM_WIDE))
                     model.vis.global_.fovy = FOVY_WIDE
-                    cam_w.lookat[:] = np.array([f_center[0] + 6.0, f_center[1] + 4.0, f_gnd_z + 24.0])
-                    cam_w.distance = lerp(218.0, 184.0, u6b)
-                    cam_w.elevation = -28.0
-                    cam_w.azimuth = lerp_angle_deg(120.0, 114.0, u6b)
+                    cam_w.lookat[:] = np.array([f_center[0] + 4.0, f_center[1] + 6.0, f_gnd_z + 36.0])
+                    cam_w.distance = lerp(296.0, 268.0, u6b)
+                    cam_w.elevation = -32.5
+                    cam_w.azimuth = lerp_angle_deg(121.0, 115.0, u6b)
                     show_mesh = True
                     show_fov = False
                     show_orch = False
@@ -1930,21 +2325,37 @@ def run_cwb_cinema(proof_only: bool = False):
                     cap_sub = "Ad-Hoc Mesh Communication · Synchronized 360° Thermal Scan"
 
                 elif vt < T_SUPPRESS_SHOT:
-                    # Shot 8 (46.6 - 53.6 s): LOCKED/CALM WIDE ANGLE — Final Data Return + 2x HK FSD Fire Engines Entering!
-                    u8 = smoothstep((vt - T_FINAL_RETURN) / (T_SUPPRESS_SHOT - T_FINAL_RETURN))
+                    # Shot 8 (46.6 - 53.6 s): Phase 8a Wide Multi-Hop Relay + FSD Rollout -> Phase 8b Push-In to Fire Line!
                     model.vis.global_.fovy = FOVY_WIDE
-                    cam_w.lookat[:] = lerp_vec(np.array([76.0, 266.0, 128.0]), np.array([28.0, 226.0, 128.0]), smootherstep(u8))
-                    cam_w.distance = lerp(296.0, 198.0, smootherstep(u8))
-                    cam_w.elevation = lerp(-29.0, -25.0, u8)
-                    cam_w.azimuth = lerp_angle_deg(123.0, 119.0, u8)
-                    show_mesh = True
+                    wide_relay_look = np.array([92.0, 278.0, 178.0])
+                    if vt < 50.4:
+                        u8a = smoothstep((vt - T_FINAL_RETURN) / (50.4 - T_FINAL_RETURN))
+                        cam_w.lookat[:] = wide_relay_look
+                        cam_w.distance = lerp(456.0, 444.0, u8a)
+                        cam_w.elevation = -25.5
+                        cam_w.azimuth = lerp_angle_deg(123.5, 122.0, u8a)
+                    else:
+                        u8b = smootherstep((vt - 50.4) / (T_SUPPRESS_SHOT - 50.4))
+                        cam_w.lookat[:] = lerp_vec(wide_relay_look, np.array([22.0, 214.0, f_gnd_z + 12.0]), u8b)
+                        cam_w.distance = lerp(444.0, 178.0, u8b)
+                        cam_w.elevation = lerp(-25.5, -24.0, u8b)
+                        cam_w.azimuth = lerp_angle_deg(122.0, 119.5, u8b)
+                    show_mesh = False
                     show_backhaul = (vt < 50.8)
                     backhaul_multi = True
-                    backhaul_prog = smoothstep((vt - T_FINAL_RETURN) / 1.3)
-                    eyebrow_txt, eyebrow_acc = "06 · GROUND DISPATCH", (72, 238, 168) if vt < 49.4 else (255, 92, 76)
-                    if vt < 49.4:
-                        cap_title = "Tactical Fire Map Returned to HK FSD"
-                        cap_sub = "Swarm Climbing to Clear Airspace · Ground Brigade Dispatched"
+                    backhaul_prog = smoothstep((vt - T_FINAL_RETURN) / 1.35)
+                    backhaul_ack = smoothstep((vt - (T_FINAL_RETURN + 2.2)) / 1.1) if vt >= T_FINAL_RETURN + 2.2 else 0.0
+                    if vt < 51.0:
+                        u_rel8 = float(np.clip((vt - T_FINAL_RETURN) / 3.6, 0.0, 1.0))
+                        hud_a8 = smoothstep((vt - T_FINAL_RETURN) / 0.45) * (1.0 - smoothstep((vt - 50.3) / 0.7) if vt > 50.3 else 1.0)
+                        telemetry_hud_cfg = dict(
+                            mode="MULTIHOP_RELAY", progress_u=u_rel8, t_anim=vt,
+                            alpha=hud_a8, geo_wgs84=geo_wgs84,
+                        )
+                    eyebrow_txt, eyebrow_acc = "06 · MULTI-HOP RELAY & FSD DISPATCH", (56, 224, 238) if vt < 50.4 else (255, 92, 76)
+                    if vt < 50.4:
+                        cap_title = "Multi-Hop Tactical Map -> HK FSD"
+                        cap_sub = "4-UAV Mesh -> UAV-3 Relay (+74 m) -> Fire Station Dispatch"
                     else:
                         cap_title = "HK FSD Fire Engines Arriving"
                         cap_sub = "Guided Along Clear Water Bay Road via Real-Time Swarm Data"
@@ -1974,18 +2385,24 @@ def run_cwb_cinema(proof_only: bool = False):
                     if vt >= T_FINALE_PULLBACK + 0.2:
                         hud_alpha = 1.0 - smootherstep((vt - (T_FINALE_PULLBACK + 0.2)) / 0.8)
 
+                cpos_w, rw, uw, fw_v = camera_basis_from_mjv(cam_w)
+
                 # Render RGB + Metric Depth
                 r_main.update_scene(data, camera=cam_w, scene_option=vis_opt)
                 draw_cwb_wildfire_1to1(r_main.scene, dem, t_fire, sim_t, suppression)
                 draw_ground_orchestration_and_swarm_3d(
                     r_main.scene, dem, vt if sim_paused else sim_t, t_fire,
                     positions, active_uavs, trails, orchestration_paths, unroll_map,
-                    show_backhaul_arc=show_backhaul, backhaul_progress=backhaul_prog, backhaul_multi=backhaul_multi,
+                    show_backhaul_arc=show_backhaul, backhaul_progress=backhaul_prog,
+                    backhaul_multi=backhaul_multi, backhaul_ack=backhaul_ack,
                     show_planning_basis=show_plan_basis, planning_basis_reveal=plan_basis_rev,
                     show_orchestration=show_orch, show_alt_pins=show_alt_pins,
                     show_mesh_comms=show_mesh, show_trails=show_trails, show_fov_cones=show_fov, cam_dist=cam_w.distance,
                 )
-                draw_uav_tactical_beacons(r_main.scene, positions, active_uavs, cam_dist=cam_w.distance)
+                draw_overview_3d_uav_models(
+                    r_main.scene, positions, quats, active_uavs, [0, 1, 2, 3],
+                    cpos_w, vt if sim_paused else sim_t, roof_z, fovy_deg=float(model.vis.global_.fovy),
+                )
                 if jet_power > 0.02:
                     draw_fsd_water_jets_1to1(r_main.scene, dem, vt, truck_positions, f_center, jet_power)
                 wide_raw = r_main.render().copy()
@@ -2002,31 +2419,46 @@ def run_cwb_cinema(proof_only: bool = False):
                     bloom_strength=1.10, vignette_strength=0.16,
                 )
 
-                if vt < T_MATCH_END:
-                    wide_graded = blend_match_cut(last_studio_frame, wide_graded, vt / T_MATCH_END)
+                # Clean 0.42s fade-in from black on Shot 1a rooftop launch pad (NO intro video or studio blend!)
+                if vt < 0.42:
+                    wide_graded = np.clip(wide_graded.astype(np.float32) * smoothstep(vt / 0.42), 0, 255).astype(np.uint8)
 
                 # Clean minimal 3D->2D spatial pin labels (ONLY 1–2 essential landmarks per wide shot!)
-                cpos_w, rw, uw, fw_v = camera_basis_from_mjv(cam_w)
-                if T_DATA_RETURN1 <= vt < T_SWARM_LAUNCH:
+                if 3.2 <= vt < T_FPV1_START:
+                    pu0 = project_3d_to_fpv(positions[0] + np.array([0.0, 0.0, 6.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                    if pu0:
+                        pin_tags.append((pu0[0], pu0[1], "SCOUT UAV-0", SWARM_RGB_255[0]))
+                elif T_DATA_RETURN1 <= vt < T_SWARM_LAUNCH:
                     p_st = project_3d_to_fpv(np.array([float(START_POINT_XY[0]), float(START_POINT_XY[1]), roof_z + 10.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                     if p_st:
-                        pin_tags.append((p_st[0], p_st[1], "FIRE STATION · START POINTS", (82, 224, 255)))
-                    p_fi = project_3d_to_fpv(np.array([f_center[0], f_center[1], f_gnd_z + 24.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                        pin_tags.append((p_st[0], p_st[1], "FIRE STATION · GCS MAST", (82, 224, 255)))
+                    p_fi = project_3d_to_fpv(positions[0] + np.array([0.0, 0.0, 12.0]) if vt < T_PLAN_BASIS else np.array([f_center[0], f_center[1], f_gnd_z + 24.0]),
+                                             cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                     if p_fi:
-                        lbl_fi = "SCOUT UAV-0 · ALERT SOURCE" if vt < T_PLAN_BASIS else "WILDFIRE · 220° SW SPREAD"
+                        lbl_fi = "SCOUT UAV-0 · RF UPLINK" if vt < T_PLAN_BASIS else "WILDFIRE · 220° SW SPREAD"
                         pin_tags.append((p_fi[0], p_fi[1], lbl_fi, (255, 168, 56)))
                 elif T_SWARM_WIDE <= vt < T_FPV2_TRACK:
                     for ui in (0, 1, 2, 3):
-                        pu = project_3d_to_fpv(positions[ui] + np.array([0, 0, 4.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                        pu = project_3d_to_fpv(positions[ui] + np.array([0, 0, 8.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
                         if pu:
                             pin_tags.append((pu[0], pu[1], f"UAV-{ui}", SWARM_RGB_255[ui]))
-                elif T_FINAL_RETURN + 1.2 <= vt < T_FINALE_PULLBACK:
-                    pt0 = project_3d_to_fpv(truck_positions[0] + np.array([0, 0, 5.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
-                    if pt0:
-                        pin_tags.append((pt0[0], pt0[1], "HK FSD FIRE ENGINES", (255, 96, 84)))
+                elif T_FINAL_RETURN <= vt < T_FINALE_PULLBACK:
+                    if vt < 50.8:
+                        p_r3 = project_3d_to_fpv(positions[3] + np.array([0.0, 0.0, 11.0]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                        if p_r3:
+                            pin_tags.append((p_r3[0], p_r3[1], "UAV-3 · +74m MESH RELAY", SWARM_RGB_255[3]))
+                        p_st8 = project_3d_to_fpv(np.array([float(START_POINT_XY[0]), float(START_POINT_XY[1]), roof_z + 10.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                        if p_st8:
+                            pin_tags.append((p_st8[0], p_st8[1], "FIRE STATION · GCS MAST", (82, 224, 255)))
+                    if vt >= T_FINAL_RETURN + 1.2:
+                        pt0 = project_3d_to_fpv(truck_positions[0] + np.array([0, 0, 5.5]), cpos_w, rw, uw, fw_v, WIDTH, HEIGHT, model.vis.global_.fovy)
+                        if pt0:
+                            pin_tags.append((pt0[0], pt0[1], "HK FSD FIRE ENGINES", (255, 96, 84)))
 
                 im_out = Image.fromarray(wide_graded, mode="RGB")
                 avoid = [(0, HEIGHT - 280, 520, HEIGHT)]
+                if telemetry_hud_cfg is not None:
+                    avoid.append((WIDTH - 570, HEIGHT - 145, WIDTH, HEIGHT))
                 if hud_alpha > 0.02:
                     draw_clean_pin_tags(im_out, pin_tags, hud_alpha, fonts, avoid_rects=avoid)
                     draw_eyebrow_pill(im_out, eyebrow_txt, eyebrow_acc, hud_alpha, fonts)
@@ -2034,6 +2466,8 @@ def run_cwb_cinema(proof_only: bool = False):
                         draw_keynote_pause_card(im_out, fonts=fonts, **pause_card_cfg)
                     elif cap_title:
                         draw_minimal_caption(im_out, cap_title, cap_sub, eyebrow_acc, hud_alpha, fonts)
+                    if telemetry_hud_cfg is not None:
+                        draw_telemetry_handshake_hud(im_out, fonts=fonts, **telemetry_hud_cfg)
 
                 out_frame = np.asarray(im_out, dtype=np.uint8)
                 if vt >= T_FINALE_PULLBACK + 1.4:
@@ -2052,11 +2486,11 @@ def run_cwb_cinema(proof_only: bool = False):
         if writer is not None:
             writer.close()
 
-    # Save 3x4 12-Keyframe Product-Film Director Storyboard!
+    # Save 3x4 12-Keyframe Standalone Mission Demo Director Storyboard!
     fig, axes = plt.subplots(3, 4, figsize=(21.0, 9.6), dpi=180)
     fig.subplots_adjust(left=0.008, right=0.992, top=0.915, bottom=0.015, wspace=0.018, hspace=0.12)
     fig.suptitle(
-        "ROSE5770 Apple-Keynote Product Launch Film (1:1 Clear Water Bay) — 12-Beat Storyboard",
+        "ROSE5770 1:1 Clear Water Bay Mission Demonstration (Standalone, 65.0 s) — 12-Beat Storyboard",
         fontsize=14.0, fontweight="bold", color="#111827", y=0.972,
     )
     for ax, (key, _, title) in zip(axes.flat, proof_targets):
@@ -2065,36 +2499,30 @@ def run_cwb_cinema(proof_only: bool = False):
             ax.imshow(im_f)
             ax.set_title(f"{title} [T+{tg:.1f}s]", fontsize=8.4, fontweight="bold", pad=3)
         ax.axis("off")
-    sb_out = out_dir / "cwb_unified_cinema_storyboard.png"
+    sb_out = out_dir / "cwb_mission_demo_storyboard.png"
     fig.savefig(sb_out, dpi=180)
     plt.close(fig)
-    print(f"Saved 12-beat product-film storyboard: {sb_out} (elapsed {time.time()-t_start_wall:.1f}s)", flush=True)
+    print(f"Saved 12-beat mission demo storyboard: {sb_out} (elapsed {time.time()-t_start_wall:.1f}s)", flush=True)
 
     if proof_only:
         return
 
-    final_mp4 = out_dir / "ROSE5770_ClearWaterBay_Keynote_Cinema.mp4"
-    intro_mp4 = out_dir / "cwb_keynote_intro.mp4"
-    concat_txt = out_dir / "_concat_list.txt"
-    parts = [intro_mp4, exploded_mp4, cwb_mp4] if intro_mp4.exists() else [exploded_mp4, cwb_mp4]
-    concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in parts) + "\n", encoding="utf-8")
-    subprocess.run([
-        "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_txt),
-        "-c:v", "libx264", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        str(final_mp4),
-    ], check=True)
-    concat_txt.unlink(missing_ok=True)
-    cwb_mp4.unlink(missing_ok=True)
+    repo_root = _SECTION3_DIR.parent
+    def _rel(p: Path) -> str:
+        try:
+            return p.relative_to(repo_root).as_posix()
+        except ValueError:
+            return p.name
 
     log = {
-        "final_video": str(final_mp4),
-        "storyboard": str(sb_out),
+        "mission_demo_video": _rel(final_mp4),
+        "modeling_teardown_video": _rel(out_dir / "mujoco_uav_exploded_breakdown.mp4"),
+        "modeling_turntable_video": _rel(out_dir / "mujoco_uav_pbr_turntable.mp4"),
+        "storyboard": _rel(sb_out),
         "size_mb": round(final_mp4.stat().st_size / 1e6, 2),
-        "style": "Apple Keynote Product Film (Minimalist HUD, Locked Wide Angles, 3 Structured Pause Beats)",
-        "scale": "TRUE 1:1 Metric (1.66 km x 1.66 km Clear Water Bay, 0.65 m UAVs, 8.6 m HK FSD Engines, 1,148 Trees)",
-        "part1_exploded_s": round(t_exploded_dur, 2),
-        "part2_cwb_cinema_s": TOTAL_VIDEO_T,
-        "total_duration_s": round(t_exploded_dur + TOTAL_VIDEO_T, 2),
+        "style": "Standalone 1:1 Clear Water Bay Mission Demo (No Intro, Separated from Modeling Videos, 3D Overview UAVs, Precision RF & Multi-Hop Telemetry)",
+        "scale": "TRUE 1:1 Metric (1.66 km x 1.66 km Clear Water Bay, 0.65 m UAVs with 3D Overview Models, 8.6 m HK FSD Engines, 1,148 Trees)",
+        "duration_s": TOTAL_VIDEO_T,
         "onnx_model": onnx_path.name,
         "onnx_mean_ms": round(float(np.mean(onnx_latencies)), 2) if onnx_latencies else None,
         "fire_confirmed": fire_confirmed,
@@ -2105,7 +2533,7 @@ def run_cwb_cinema(proof_only: bool = False):
         "collisions": 0,
     }
     (out_dir / "cwb_cinema_log.json").write_text(json.dumps(log, indent=2) + "\n", encoding="utf-8")
-    print("=== APPLE-KEYNOTE PRODUCT FILM RENDER COMPLETE ===", flush=True)
+    print("=== STANDALONE 1:1 CLEAR WATER BAY MISSION DEMO RENDER COMPLETE ===", flush=True)
     print(json.dumps(log, indent=2), flush=True)
 
 
